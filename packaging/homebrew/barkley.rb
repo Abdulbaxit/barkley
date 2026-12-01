@@ -10,7 +10,7 @@ cask "barkley" do
   desc "Tiny robot companion for the MacBook Touch Bar, with Claude Code status"
   homepage "https://github.com/Abdulbaxit/barkley"
 
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   app "Barkley.app"
 
