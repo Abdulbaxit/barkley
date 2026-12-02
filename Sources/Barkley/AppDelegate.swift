@@ -46,7 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         isClaudeConnected: { ClaudeSetup.isInstalled },
         connectClaude: { [weak self] in self?.connectClaude() },
         disconnectClaude: { [weak self] in self?.disconnectClaude() },
-        testHaptic: { Haptics.shared.tap() }
+        testHaptic: { Haptics.shared.tap() },
+        wearingNow: { [weak self] in self?.wearingNow ?? "" }
     ))
     private var statusItem: NSStatusItem!
     private var answerPermissions = true
@@ -202,7 +203,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Settings
 
     @objc private func settingsChanged() {
-        DispatchQueue.main.async { self.applySettings() }
+        DispatchQueue.main.async {
+            self.applySettings()
+            self.render()
+        }
     }
 
     private func applySettings() {
@@ -408,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let request = hub.currentRequest
         if request != nil, steppedAside || !suggestions.isEmpty { stopTyping() }
         let session = request.flatMap { hub.sessions[$0.sessionID] } ?? hub.headline
-        bar.outfit = Settings.outfits ? Outfits.outfit(birthday: Settings.birthday) : .none
+        bar.look = currentLook(for: session)
         bar.render(session, request: request, otherSessions: max(0, hub.sessions.count - 1), pet: pet)
 
         let working = hub.sessions.values.contains { $0.turnStarted != nil }
@@ -432,6 +436,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bar.git.directory = session?.directory ?? Settings.lastProjectDirectory
         statusItem?.button?.image = Mascot.image(session?.phase == .needsYou ? .alert : .calm, height: 16)
     }
+
+    /// Your look (or today's surprise), dressed for the app you're in and what Claude is doing,
+    /// then a holiday, then whatever's happening right now.
+    private func currentLook(for session: ClaudeHub.Session?) -> Look {
+        var look = Settings.look
+        if Settings.dailySurprise {
+            let day = Calendar.current.ordinality(of: .day, in: .era, for: Date()) ?? 0
+            look = Look.surprise(seed: UInt64(day))
+        }
+        // Why he's wearing what he's wearing, for Settings.
+        var reasons: [String] = []
+        func note(_ before: Look, _ after: Look, _ reason: String) {
+            let added = after.pieces(addedOver: before)
+            if !added.isEmpty { reasons.append(added.joined(separator: " and ") + ", because " + reason) }
+        }
+
+        let app = Settings.appOutfits ? Occasion.app(for: bar.frontAppContext) : nil
+        let claude = Settings.claudeOutfits ? Occasion.claude(session?.phase) : nil
+        if app != nil || claude != nil {
+            let dress = { (app: Occasion?, claude: Occasion?) in
+                Wardrobe.dressForTheMoment(look, app: app, claude: claude, choices: Settings.occasionLooks,
+                                           mine: Settings.look, saved: Settings.savedLooks)
+            }
+            let forClaude = dress(nil, claude)
+            let forBoth = dress(app, claude)
+            if let claude {
+                let why = claude == .working ? "Claude is working" : claude == .done ? "Claude just finished" : "Claude is resting"
+                note(look, forClaude, why + " (What Claude is doing)")
+            }
+            if app != nil { note(forClaude, forBoth, "you're in \(bar.frontAppContext?.name ?? "this app") (Follow the app)") }
+            look = forBoth
+        }
+        if Settings.outfits, let holiday = Wardrobe.holiday(birthday: Settings.birthday) {
+            let before = look
+            look = look.wearing(holiday)
+            note(before, look, "it's a special day (Outfits for the day)")
+        }
+        if Settings.reactiveOutfits {
+            let busy = session?.phase == .working || session?.phase == .thinking
+            let moment = Wardrobe.Moment(
+                musicPlaying: bar.isMusicPlaying,
+                claudeTool: session?.phase == .working ? session?.tool : nil,
+                claudeCommand: session?.phase == .working ? session?.command : nil,
+                claudeVerb: busy ? session?.verb : nil,
+                lateNight: Settings.timeOfDay && Outfits.isLateNight()
+            )
+            if let change = Wardrobe.reaction(to: moment) {
+                let before = look
+                look = look.wearing(change)
+                note(before, look, "of what's happening: music, a build, a search or the time (Dress for what's happening)")
+            }
+        }
+        wearingNow = reasons.isEmpty
+            ? "Right now he's wearing just your look."
+            : "Right now he's also wearing " + reasons.joined(separator: "; ") + "."
+        return look
+    }
+
+    /// What he's wearing on top of your look, and why, for the Wardrobe in Settings.
+    private var wearingNow = ""
 
     /// Types a quick reply into the terminal tab the shown session runs in.
     private func quickReply(_ message: QuickReply.Message) {
@@ -502,6 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Connect Claude Code…", #selector(connectClaude)))
         }
         menu.addItem(item("Play demo", #selector(playDemo)))
+        menu.addItem(outfitMenu())
         menu.addItem(.separator())
 
         menu.addItem(item(focus.state == .idle ? "Start focus timer" : "Stop focus timer", #selector(toggleFocusTimer)))
@@ -587,6 +652,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert("Couldn't disconnect Claude Code", error.localizedDescription)
         }
     }
+
+    private func outfitMenu() -> NSMenuItem {
+        let outfits = NSMenu()
+        outfits.addItem(item("Follow the app", #selector(toggleFollowApp), on: Settings.appOutfits))
+        outfits.addItem(.separator())
+        for (index, saved) in Settings.savedLooks.enumerated() {
+            let wear = item(saved.name, #selector(wearSavedLook(_:)), on: saved.look == Settings.look)
+            wear.tag = index
+            outfits.addItem(wear)
+        }
+        if !Settings.savedLooks.isEmpty { outfits.addItem(.separator()) }
+        outfits.addItem(item("Surprise me", #selector(surpriseLook)))
+        outfits.addItem(item("Plain", #selector(plainLook)))
+        outfits.addItem(.separator())
+        outfits.addItem(item("Wardrobe…", #selector(showSettings)))
+        let outfit = NSMenuItem(title: "Outfit", action: nil, keyEquivalent: "")
+        outfit.submenu = outfits
+        return outfit
+    }
+
+    @objc private func wearSavedLook(_ sender: NSMenuItem) {
+        let saved = Settings.savedLooks
+        guard saved.indices.contains(sender.tag) else { return }
+        Settings.look = saved[sender.tag].look
+    }
+
+    @objc private func surpriseLook() { Settings.look = .surprise() }
+    @objc private func toggleFollowApp() { Settings.appOutfits.toggle() }
+    @objc private func plainLook() { Settings.look = .plain }
 
     @objc private func playDemo() {
         if !bar.isShown { bar.show() }

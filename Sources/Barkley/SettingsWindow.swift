@@ -7,6 +7,8 @@ struct SettingsActions {
     let connectClaude: () -> Void
     let disconnectClaude: () -> Void
     let testHaptic: () -> Void
+    /// What Barkley is wearing on top of your look right now, and why.
+    let wearingNow: () -> String
 }
 
 final class SettingsWindowController: NSWindowController {
@@ -58,6 +60,14 @@ private struct SettingsView: View {
     @AppStorage("robotTouch") private var robotTouch = true
     @AppStorage("timeOfDay") private var timeOfDay = true
     @AppStorage("outfits") private var outfits = true
+    @AppStorage("look") private var lookJSON = ""
+    @AppStorage("savedLooks") private var savedJSON = ""
+    @AppStorage("dailySurprise") private var dailySurprise = false
+    @AppStorage("reactiveOutfits") private var reactiveOutfits = true
+    @AppStorage("appOutfits") private var appOutfits = true
+    @AppStorage("claudeOutfits") private var claudeOutfits = true
+    @AppStorage("occasionLooks") private var occasionJSON = ""
+    @State private var newLookName = ""
     @AppStorage("birthday") private var birthday = ""
 
     // Claude Code
@@ -132,7 +142,89 @@ private struct SettingsView: View {
                     .disabled(!robotMoves)
                 Toggle("Follow my finger, and giggle when I hold him", isOn: $robotTouch)
                 Toggle("Sleepy late at night, a coffee in the morning", isOn: $timeOfDay)
-                Toggle("Seasonal outfits (Santa hat in December, party hats, Friday sunglasses)", isOn: $outfits)
+            }
+
+            Section(
+                header: Text("Wardrobe"),
+                footer: Text("Holidays and what's happening can swap a piece for a while; your look comes back afterwards.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            ) {
+                HStack {
+                    Spacer()
+                    Image(nsImage: Mascot.image(.calm, look: look.wrappedValue, height: 56,
+                                                shape: Mascot.Shape(rawValue: robotShape) ?? .wider, room: Mascot.moveRoom))
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 28)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.black))
+                    Spacer()
+                }
+                TimelineView(.periodic(from: .now, by: 2)) { _ in
+                    Text(actions.wearingNow())
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Picker("Hat", selection: look.hat) {
+                    ForEach(Look.Hat.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("Glasses", selection: look.eyewear) {
+                    ForEach(Look.Eyewear.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("By his ears", selection: look.sides) {
+                    ForEach(Look.Sides.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("Neck", selection: look.neck) {
+                    ForEach(Look.Neck.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("Face", selection: look.face) {
+                    ForEach(Look.FaceExtra.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("Body", selection: look.body) {
+                    ForEach(Look.BodyColour.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Eyes", selection: look.eyes) {
+                    ForEach(Look.EyeColour.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                HStack {
+                    TextField("Sticker: any emoji", text: look.sticker)
+                    Picker("", selection: look.stickerPlace) {
+                        ForEach(Look.StickerPlace.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 150)
+                    .disabled(look.wrappedValue.sticker.isEmpty)
+                }
+                HStack {
+                    Button("Surprise me") { look.wrappedValue = .surprise() }
+                    Button("Plain") { look.wrappedValue = .plain }
+                }
+                Toggle("A new surprise look every day", isOn: $dailySurprise)
+            }
+
+            Section(header: Text("Saved looks")) {
+                HStack {
+                    TextField("Name this look, e.g. Work or Party", text: $newLookName)
+                    Button("Save") { saveLook() }
+                        .disabled(newLookName.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                ForEach(SavedLook.list(from: savedJSON)) { saved in
+                    HStack {
+                        Image(nsImage: Mascot.image(.calm, look: saved.look, height: 22, shape: Mascot.Shape(rawValue: robotShape) ?? .wider))
+                        Text(saved.name)
+                        Spacer()
+                        Button("Wear") { look.wrappedValue = saved.look }
+                        Button("Delete") {
+                            savedJSON = SavedLook.json(SavedLook.list(from: savedJSON).filter { $0.name != saved.name })
+                        }
+                    }
+                }
+            }
+
+            Section(header: Text("Outfits for the day")) {
+                Toggle("Holidays dress him: Christmas, Eid, Ramadan, 14 August, New Year, Halloween, Valentine's Day, birthdays and Friday sunglasses", isOn: $outfits)
                 Toggle("Party hat on my birthday", isOn: Binding(
                     get: { !birthday.isEmpty },
                     set: { birthday = $0 ? Self.monthDay.string(from: Date()) : "" }
@@ -144,6 +236,28 @@ private struct SettingsView: View {
                         set: { birthday = Self.monthDay.string(from: $0) }
                     ), displayedComponents: .date)
                     .disabled(!outfits)
+                }
+                Toggle("Dress for what's happening: headphones with music, a hard hat for builds, a detective hat for searches, a chef's hat when he's cooking, a sleep cap late at night", isOn: $reactiveOutfits)
+            }
+
+            Section(header: Text("Follow the app")) {
+                Toggle("Follow the app I'm using and switch his outfit for it", isOn: $appOutfits)
+                ForEach(Occasion.allCases.filter(\.isApp)) { occasion in
+                    occasionPicker(occasion)
+                        .disabled(!appOutfits)
+                }
+            }
+
+            Section(
+                header: Text("What Claude is doing"),
+                footer: Text("My look or a saved look sets the whole outfit; Barkley's picks then add a piece or two. Where the app and Claude both pick, the app wins, except for Claude's done confetti. Holidays and the builds-and-searches outfits go on top.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            ) {
+                Toggle("Dress for what Claude is doing: working, resting, done", isOn: $claudeOutfits)
+                ForEach(Occasion.allCases.filter { !$0.isApp }) { occasion in
+                    occasionPicker(occasion)
+                        .disabled(!claudeOutfits)
                 }
             }
 
@@ -252,6 +366,52 @@ private struct SettingsView: View {
             soundNames = Sounds.available()
             Sounds.shared.preview(name)
         }
+    }
+
+    /// Your look, saved in Settings as JSON.
+    private var look: Binding<Look> {
+        Binding(get: { Look.from(json: lookJSON) }, set: { lookJSON = $0.json })
+    }
+
+    /// A row choosing what he wears for one app type or moment.
+    private func occasionPicker(_ occasion: Occasion) -> some View {
+        Picker(selection: choice(for: occasion)) {
+            Text("Barkley's pick: \(occasion.pickDescription)").tag(Occasion.Choice.barkleysPick.stored)
+            Text("Nothing").tag(Occasion.Choice.nothing.stored)
+            Text("My look").tag(Occasion.Choice.myLook.stored)
+            ForEach(SavedLook.list(from: savedJSON)) { saved in
+                Text(saved.name).tag(Occasion.Choice.saved(saved.name).stored)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(occasion.title)
+                Text(occasion.examples).font(.caption).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    /// Your choice for an occasion, kept in Settings as a small JSON table.
+    private func choice(for occasion: Occasion) -> Binding<String> {
+        func table() -> [String: String] {
+            (try? JSONDecoder().decode([String: String].self, from: Data(occasionJSON.utf8))) ?? [:]
+        }
+        return Binding(
+            get: { Occasion.Choice(table()[occasion.rawValue]).stored },
+            set: { value in
+                var all = table()
+                all[occasion.rawValue] = value
+                occasionJSON = (try? JSONEncoder().encode(all)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            }
+        )
+    }
+
+    private func saveLook() {
+        let name = newLookName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        var saved = SavedLook.list(from: savedJSON).filter { $0.name != name }
+        saved.append(SavedLook(name: name, look: look.wrappedValue))
+        savedJSON = SavedLook.json(saved)
+        newLookName = ""
     }
 
     /// The switch for a row of the Touch Bar list; Barkley and the gap have none.

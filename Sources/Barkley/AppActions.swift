@@ -42,11 +42,11 @@ enum AppActions {
         return browsers.contains(bundleID) || bundleID.hasPrefix("com.google.Chrome.app.")
     }
 
-    private enum Site {
+    enum Site {
         case youTube, youTubeMusic
     }
 
-    private static func site(_ context: Context) -> Site? {
+    static func site(_ context: Context) -> Site? {
         let title = context.windowTitle ?? ""
         // YouTube Music installed as an app from Chrome is named after the site.
         if context.name == "YouTube Music" || title.hasSuffix("YouTube Music") || title.contains("YouTube Music -") {
@@ -166,7 +166,7 @@ enum AppActions {
         AppAction(title: "Search all notes", symbol: "magnifyingglass", shortcut: command(kVK_ANSI_F, option: true)),
     ]
 
-    private static let browsers: Set<String> = [
+    static let browsers: Set<String> = [
         "com.google.Chrome", "com.apple.Safari", "com.microsoft.edgemac", "com.brave.Browser",
         "company.thebrowser.Browser", "org.mozilla.firefox",
     ]

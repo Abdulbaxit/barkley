@@ -24,6 +24,13 @@ enum Settings {
             "robotShape": Mascot.Shape.wider.rawValue,
             "robotMoves": true,
             "outfits": true,
+            "look": "",
+            "savedLooks": "",
+            "dailySurprise": false,
+            "reactiveOutfits": true,
+            "appOutfits": true,
+            "claudeOutfits": true,
+            "occasionLooks": "",
             "birthday": "",
             "quickReplies": true,
             "showGit": true,
@@ -45,6 +52,12 @@ enum Settings {
             "soundVolume": 0.4,
         ])
         defaults.register(defaults: Dictionary(uniqueKeysWithValues: Sounds.Event.allCases.map { ($0.settingsKey, $0.defaultSound as Any) }))
+        // The two outfit switches used to be one; keep it off if it was off.
+        if defaults.object(forKey: "occasionOutfits") as? Bool == false {
+            defaults.set(false, forKey: "appOutfits")
+            defaults.set(false, forKey: "claudeOutfits")
+            defaults.removeObject(forKey: "occasionOutfits")
+        }
         for event in Sounds.Event.allCases where defaults.string(forKey: event.settingsKey)?.hasPrefix("robot.") == true {
             defaults.removeObject(forKey: event.settingsKey)
         }
@@ -59,7 +72,33 @@ enum Settings {
         defaults.string(forKey: "robotShape").flatMap(Mascot.Shape.init(rawValue:)) ?? .wider
     }
     static var robotMoves: Bool { defaults.bool(forKey: "robotMoves") }
+    /// Holidays dress him.
     static var outfits: Bool { defaults.bool(forKey: "outfits") }
+    static var look: Look {
+        get { Look.from(json: defaults.string(forKey: "look") ?? "") }
+        set { defaults.set(newValue.json, forKey: "look") }
+    }
+    static var savedLooks: [SavedLook] { SavedLook.list(from: defaults.string(forKey: "savedLooks") ?? "") }
+    static var dailySurprise: Bool { defaults.bool(forKey: "dailySurprise") }
+    static var reactiveOutfits: Bool { defaults.bool(forKey: "reactiveOutfits") }
+    /// Follow the app you're in, and switch his outfit for it.
+    static var appOutfits: Bool {
+        get { defaults.bool(forKey: "appOutfits") }
+        set { defaults.set(newValue, forKey: "appOutfits") }
+    }
+    /// Dress for what Claude is doing: working, resting, done.
+    static var claudeOutfits: Bool { defaults.bool(forKey: "claudeOutfits") }
+    /// Your choice for each occasion, by its raw value: "auto", "none", "mine" or "saved:<name>".
+    static var occasionLooks: [String: String] {
+        get {
+            let json = defaults.string(forKey: "occasionLooks") ?? ""
+            return (try? JSONDecoder().decode([String: String].self, from: Data(json.utf8))) ?? [:]
+        }
+        set {
+            let json = (try? JSONEncoder().encode(newValue)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            defaults.set(json, forKey: "occasionLooks")
+        }
+    }
     /// Yours, as "MM-dd", for a party hat; empty when not given.
     static var birthday: String? { defaults.string(forKey: "birthday").flatMap { $0.isEmpty ? nil : $0 } }
     static var quickReplies: Bool { defaults.bool(forKey: "quickReplies") }

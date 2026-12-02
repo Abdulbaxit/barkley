@@ -49,6 +49,9 @@ final class ClaudeHub {
         var contextTokens: Int?
         /// When a command last failed, for his worried face.
         var failedAt: Date?
+        /// The tool Claude is using right now, and for Bash its whole command; nil between tools.
+        var tool: String?
+        var command: String?
 
         /// Done and total, while there's a list worth showing.
         var progress: (done: Int, total: Int, current: String?)? {
@@ -171,6 +174,8 @@ final class ClaudeHub {
         case "PreToolUse":
             session.phase = .working
             session.detail = Self.describe(event)
+            session.tool = event["tool_name"] as? String
+            session.command = (event["tool_input"] as? [String: Any])?["command"] as? String
         case "PostToolUse", "SubagentStop":
             guard !hasRequest(for: sessionID) else { break }
             session.phase = .thinking
@@ -211,6 +216,10 @@ final class ClaudeHub {
             break
         }
 
+        if name != "PreToolUse" {
+            session.tool = nil
+            session.command = nil
+        }
         session.updated = Date()
         sessions[sessionID] = session
         onChange?()

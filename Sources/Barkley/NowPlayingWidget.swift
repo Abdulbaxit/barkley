@@ -94,6 +94,7 @@ final class NowPlayingWidget: NSObject {
 
     private func show(_ track: Track?) {
         let changedSong = track?.title != self.track?.title || track?.player != self.track?.player
+        let changedPlaying = track?.isPlaying != self.track?.isPlaying
         let wasShown = self.track != nil
         self.track = track
         if let track {
@@ -102,7 +103,7 @@ final class NowPlayingWidget: NSObject {
             if changedSong { loadArtwork(for: track) }
             updateControls()
         }
-        if (track != nil) != wasShown || changedSong { onChange?() }
+        if (track != nil) != wasShown || changedSong || changedPlaying { onChange?() }
     }
 
     private func loadArtwork(for track: Track) {

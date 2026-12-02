@@ -87,9 +87,17 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     let doNotDisturb = DoNotDisturbWidget()
     let levels = LevelControls()
 
-    /// What he's wearing today (see `Outfits`).
-    var outfit: Mascot.Outfit = .none {
-        didSet { if outfit != oldValue { drawMascot() } }
+    /// What he's wearing right now (see `Wardrobe`).
+    var look: Look = .plain {
+        didSet { if look != oldValue { drawMascot() } }
+    }
+
+    /// The app in front, and for a browser its window's title.
+    var frontAppContext: AppActions.Context? { appContext }
+
+    /// Music is playing in Music or Spotify, or YouTube Music shows a song.
+    var isMusicPlaying: Bool {
+        nowPlaying.track?.isPlaying == true || appContext.flatMap(AppActions.caption(for:)) != nil
     }
 
     private let touchBar = NSTouchBar()
@@ -660,7 +668,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         let mood: Mascot.Mood
         let blinking: Bool
         let gaze: CGFloat
-        let outfit: Mascot.Outfit
+        let look: Look
         let pose: Mascot.Pose
         let shape: Mascot.Shape
     }
@@ -675,7 +683,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         let step = { (value: CGFloat, by: CGFloat) in (value / by).rounded() * by }
         let rounded = Mascot.Pose(dx: step(pose.dx, 0.002), lift: step(pose.lift, 0.002),
                                   tilt: step(pose.tilt, 0.25), squash: step(pose.squash, 0.002))
-        let drawing = Drawing(mood: face.mood, blinking: face.blinking, gaze: step(gaze, 0.02), outfit: outfit,
+        let drawing = Drawing(mood: face.mood, blinking: face.blinking, gaze: step(gaze, 0.02), look: look,
                               pose: rounded, shape: Mascot.shape)
         guard drawing != drawn else { return }
         drawn = drawing
@@ -683,7 +691,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
             mascot.frameImage = frame
             return
         }
-        let image = Mascot.image(drawing.mood, blinking: drawing.blinking, gaze: drawing.gaze, outfit: drawing.outfit,
+        let image = Mascot.image(drawing.mood, blinking: drawing.blinking, gaze: drawing.gaze, look: drawing.look,
                                  pose: drawing.pose, room: Mascot.moveRoom)
         guard let frame = Self.render(image) else { return }
         if frames.count > 400 { frames.removeAll() }
@@ -1113,8 +1121,12 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         guard let app = frontApp, AppActions.followsTitle(app.bundleIdentifier) else { return }
         let now = context(for: app)
         guard now != appContext else { return }
+        let site = { (context: AppActions.Context?) in context.flatMap(AppActions.site) }
+        let siteChanged = site(now) != site(appContext)
         appContext = now
         rebuildAppRow()
+        // On to YouTube, say: time for different clothes.
+        if siteChanged { onNeedsRender?() }
     }
 
     // MARK: Word suggestions
@@ -1551,7 +1563,11 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
             if self?.detailKind == .widget { self?.show() }
         }
         git.onChange = { [weak self] in self?.updateLayout() }
-        nowPlaying.onChange = { [weak self] in self?.updateLayout() }
+        nowPlaying.onChange = { [weak self] in
+            self?.updateLayout()
+            // Headphones on and off with the music.
+            self?.onNeedsRender?()
+        }
 
         badge.font = .systemFont(ofSize: 15, weight: .bold)
         badge.textColor = .secondaryLabelColor

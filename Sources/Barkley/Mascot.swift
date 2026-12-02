@@ -18,12 +18,8 @@ enum Mascot {
         case drowsy, yawn
     }
 
-    /// What he's wearing, by the calendar (see `Outfits`).
-    enum Outfit: String {
-        case none, santaHat, partyHat, sunglasses
-    }
 
-    private enum Eyes {
+    enum Eyes {
         case pills, arcs, circles, lines, hearts, stars, crosses
         /// Left eye open, right eye closed.
         case wink
@@ -31,11 +27,11 @@ enum Mascot {
         case half
     }
 
-    private enum Mouth {
+    enum Mouth {
         case smile, grin, oh, flat, wavy, yawn
     }
 
-    private struct Face {
+    struct Face {
         let screen: NSColor
         let eyes: Eyes
         let mouth: Mouth
@@ -65,8 +61,7 @@ enum Mascot {
         }
     }
 
-    private static let ink = rgb(0x3B4250)
-    private static let eyeYellow = rgb(0xFFD23F)
+    static let ink = rgb(0x3B4250)
 
     /// How wide his head is for its height. The face keeps its size; only the head and screen
     /// stretch. Original is the shape he was first drawn with.
@@ -94,7 +89,7 @@ enum Mascot {
     static var shape: Shape = .wider
 
     /// His face is designed on the original frame, 1.22 times as wide as it is tall.
-    private static let faceWidth = Shape.original.ratio
+    static let faceWidth = Shape.original.ratio
 
     /// How his whole body is posed: moved, tilted and squashed. Distances are shares of his
     /// height, so a pose looks the same at every size.
@@ -136,7 +131,7 @@ enum Mascot {
 
     /// The default height fills the Touch Bar, which is 30 points tall.
     /// `gaze` moves his eyes sideways, from -1 (all the way left) to 1, on top of the mood's own.
-    static func image(_ mood: Mood = .calm, blinking: Bool = false, gaze: CGFloat = 0, outfit: Outfit = .none,
+    static func image(_ mood: Mood = .calm, blinking: Bool = false, gaze: CGFloat = 0, look: Look = .plain,
                       pose: Pose = .still, height: CGFloat = 30, shape: Shape = Mascot.shape, room: CGFloat = 0) -> NSImage {
         let bodyWidth = (height * shape.ratio).rounded()
         let side = (height * room).rounded()
@@ -145,13 +140,13 @@ enum Mascot {
             let body = NSRect(x: side, y: 0, width: bodyWidth, height: height)
             NSGraphicsContext.saveGraphicsState()
             pose.transform(in: body).concat()
-            draw(mood, blinking: blinking, gaze: gaze, outfit: outfit, in: body)
+            draw(mood, blinking: blinking, gaze: gaze, look: look, in: body)
             NSGraphicsContext.restoreGraphicsState()
             return true
         }
     }
 
-    static func draw(_ mood: Mood, blinking: Bool = false, gaze: CGFloat = 0, outfit: Outfit = .none, in rect: NSRect) {
+    static func draw(_ mood: Mood, blinking: Bool = false, gaze: CGFloat = 0, look: Look = .plain, in rect: NSRect) {
         let w = rect.width, h = rect.height
         let u = h * faceWidth
         var face = face(mood)
@@ -178,8 +173,11 @@ enum Mascot {
             path.stroke()
         }
 
+        let body = palette(look.body)
+        let iris = eyeColour(look.eyes)
+
         // Ear pieces
-        rgb(0x8A93A3).setFill()
+        body.ear.setFill()
         let earWidth = edge(0.14)
         for x in [rect.minX + edge(0.02), rect.maxX - edge(0.02) - earWidth] {
             let ear = NSRect(x: x, y: y(0.30), width: earWidth, height: 0.40 * h)
@@ -188,9 +186,9 @@ enum Mascot {
 
         // Head
         let head = NSBezierPath(roundedRect: frame(inset: 0.11, 0.05, 0.95), xRadius: h * 0.24, yRadius: h * 0.24)
-        rgb(0xEEF2F7).setFill()
+        body.fill.setFill()
         head.fill()
-        stroke(head, rgb(0xB8C1CD), line * 0.7)
+        stroke(head, body.edge, line * 0.7)
 
         // Screen
         let screen = NSBezierPath(roundedRect: frame(inset: 0.22, 0.16, 0.66), xRadius: h * 0.13, yRadius: h * 0.13)
@@ -208,7 +206,7 @@ enum Mascot {
             case .half:
                 // The lower half of a pill, under a lid.
                 let eye = NSBezierPath(roundedRect: box(x - 0.035, eyeY - 0.01, x + 0.035, eyeY + 0.10), xRadius: u * 0.03, yRadius: u * 0.03)
-                eyeYellow.setFill()
+                iris.setFill()
                 eye.fill()
                 stroke(eye, ink, line * 0.6)
                 let lid = NSBezierPath()
@@ -225,12 +223,12 @@ enum Mascot {
                 }
             case .pills:
                 let eye = NSBezierPath(roundedRect: box(x - 0.035, eyeY - 0.10, x + 0.035, eyeY + 0.10), xRadius: u * 0.035, yRadius: u * 0.035)
-                eyeYellow.setFill()
+                iris.setFill()
                 eye.fill()
                 stroke(eye, ink, line * 0.6)
             case .circles:
                 let eye = NSBezierPath(ovalIn: box(x - 0.055, eyeY - 0.075, x + 0.055, eyeY + 0.10))
-                eyeYellow.setFill()
+                iris.setFill()
                 eye.fill()
                 stroke(eye, ink, line * 0.6)
             case .arcs:
@@ -269,7 +267,7 @@ enum Mascot {
                     i == 0 ? star.move(to: point) : star.line(to: point)
                 }
                 star.close()
-                eyeYellow.setFill()
+                iris.setFill()
                 star.fill()
                 stroke(star, ink, line * 0.6)
             }
@@ -315,126 +313,20 @@ enum Mascot {
         }
         stroke(mouth, ink, line)
 
-        // Vents under the screen
-        for x in [0.33, 0.38, 0.62, 0.67] {
-            let vent = NSBezierPath()
-            vent.move(to: p(x, 0.76))
-            vent.line(to: p(x, 0.86))
-            stroke(vent, rgb(0xA3ACB9), line * 0.7)
+        // Vents under the screen, unless something's worn there.
+        if look.neck == .none {
+            for x in [0.33, 0.38, 0.62, 0.67] {
+                let vent = NSBezierPath()
+                vent.move(to: p(x, 0.76))
+                vent.line(to: p(x, 0.86))
+                stroke(vent, body.vent, line * 0.7)
+            }
         }
 
-        drawOutfit(outfit, face: face, in: rect, head: frame(inset: 0.11, 0.05, 0.95), eyeY: eyeY, place: p, box: box)
+        drawWardrobe(look, face: face, in: rect, head: frame(inset: 0.11, 0.05, 0.95), eyeY: eyeY, line: line, place: p, box: box)
     }
 
-    /// Hats sit on the top corners of his head and lean outwards, because the Touch Bar has no
-    /// room above him. Sunglasses only cover ordinary eyes, so hearts, stars and winks still show.
-    private static func drawOutfit(
-        _ outfit: Outfit, face: Face, in rect: NSRect, head: NSRect, eyeY: CGFloat,
-        place p: (CGFloat, CGFloat) -> NSPoint, box: (CGFloat, CGFloat, CGFloat, CGFloat) -> NSRect
-    ) {
-        let h = rect.height
-        let thin = max(0.6, h * 0.025)
-        func y(_ f: CGFloat) -> CGFloat { rect.minY + f * h }
-
-        switch outfit {
-        case .none:
-            return
-
-        case .santaHat:
-            // A red cap over the left of his head, its tip flopping down past his ear.
-            let left = head.minX + head.width * 0.03
-            let right = head.minX + head.width * 0.58
-            let tip = NSPoint(x: head.minX - 0.05 * h, y: y(0.56))
-            let cap = NSBezierPath()
-            cap.move(to: NSPoint(x: right - 0.03 * h, y: y(0.16)))
-            cap.curve(to: NSPoint(x: left + (right - left) * 0.35, y: y(0.0)),
-                      controlPoint1: NSPoint(x: right - 0.06 * h, y: y(0.0)),
-                      controlPoint2: NSPoint(x: left + (right - left) * 0.6, y: y(-0.02)))
-            cap.curve(to: tip,
-                      controlPoint1: NSPoint(x: left - 0.02 * h, y: y(0.01)),
-                      controlPoint2: NSPoint(x: tip.x - 0.06 * h, y: tip.y - 0.22 * h))
-            cap.curve(to: NSPoint(x: left + 0.10 * h, y: y(0.2)),
-                      controlPoint1: NSPoint(x: tip.x + 0.10 * h, y: tip.y - 0.18 * h),
-                      controlPoint2: NSPoint(x: left + 0.02 * h, y: y(0.26)))
-            cap.close()
-            rgb(0xE53935).setFill()
-            cap.fill()
-            rgb(0xA61B1B).setStroke()
-            cap.lineWidth = thin
-            cap.stroke()
-
-            let band = NSBezierPath(roundedRect: NSRect(x: left, y: y(0.10), width: right - left, height: 0.12 * h),
-                                    xRadius: 0.06 * h, yRadius: 0.06 * h)
-            let pompom = NSBezierPath(ovalIn: NSRect(x: tip.x - 0.08 * h, y: tip.y - 0.08 * h, width: 0.16 * h, height: 0.16 * h))
-            for fur in [band, pompom] {
-                NSColor.white.setFill()
-                fur.fill()
-                rgb(0xC9D1DC).setStroke()
-                fur.lineWidth = thin
-                fur.stroke()
-            }
-
-        case .partyHat:
-            // A striped cone on his right corner, leaning out to the right.
-            let base = NSPoint(x: head.maxX - 0.26 * h, y: y(0.25))
-            let lean = CGFloat(55) * .pi / 180
-            let up = NSPoint(x: sin(lean), y: -cos(lean))
-            let across = NSPoint(x: cos(lean), y: sin(lean))
-            let height = 0.42 * h, halfWidth = 0.17 * h
-            let apex = NSPoint(x: base.x + up.x * height, y: base.y + up.y * height)
-            let cone = NSBezierPath()
-            cone.move(to: NSPoint(x: base.x - across.x * halfWidth, y: base.y - across.y * halfWidth))
-            cone.line(to: apex)
-            cone.line(to: NSPoint(x: base.x + across.x * halfWidth, y: base.y + across.y * halfWidth))
-            cone.close()
-            rgb(0x8E6CFF).setFill()
-            cone.fill()
-
-            NSGraphicsContext.saveGraphicsState()
-            cone.addClip()
-            for share in [0.3, 0.62] as [CGFloat] {
-                let centre = NSPoint(x: base.x + up.x * height * share, y: base.y + up.y * height * share)
-                let stripe = NSBezierPath()
-                stripe.move(to: NSPoint(x: centre.x - across.x * h, y: centre.y - across.y * h))
-                stripe.line(to: NSPoint(x: centre.x + across.x * h, y: centre.y + across.y * h))
-                rgb(0xFFD23F).setStroke()
-                stripe.lineWidth = 0.07 * h
-                stripe.stroke()
-            }
-            NSGraphicsContext.restoreGraphicsState()
-
-            rgb(0x5B3FD1).setStroke()
-            cone.lineWidth = thin
-            cone.stroke()
-            let pompom = NSBezierPath(ovalIn: NSRect(x: apex.x - 0.06 * h, y: apex.y - 0.06 * h, width: 0.12 * h, height: 0.12 * h))
-            rgb(0xFF5C8A).setFill()
-            pompom.fill()
-
-        case .sunglasses:
-            guard [.pills, .circles, .arcs, .half, .lines].contains(face.eyes) else { return }
-            for x in [0.40, 0.60] as [CGFloat] {
-                let lens = NSBezierPath(roundedRect: box(x - 0.075, eyeY - 0.10, x + 0.075, eyeY + 0.09),
-                                        xRadius: h * 0.06, yRadius: h * 0.06)
-                rgb(0x1E2430).setFill()
-                lens.fill()
-                let glint = NSBezierPath()
-                glint.move(to: p(x - 0.045, eyeY - 0.04))
-                glint.line(to: p(x - 0.015, eyeY - 0.07))
-                NSColor.white.withAlphaComponent(0.7).setStroke()
-                glint.lineWidth = thin
-                glint.lineCapStyle = .round
-                glint.stroke()
-            }
-            let bridge = NSBezierPath()
-            bridge.move(to: p(0.475, eyeY - 0.05))
-            bridge.line(to: p(0.525, eyeY - 0.05))
-            rgb(0x1E2430).setStroke()
-            bridge.lineWidth = thin * 1.6
-            bridge.stroke()
-        }
-    }
-
-    private static func rgb(_ hex: Int) -> NSColor {
+    static func rgb(_ hex: Int) -> NSColor {
         NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
 }

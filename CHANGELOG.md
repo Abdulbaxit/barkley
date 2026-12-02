@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0
+
+**A wardrobe for Barkley**
+- Dress him up in Settings → Wardrobe, with a live preview: 15 hats, five kinds of glasses, headphones or earrings, a bow tie, tie, scarf or bandana, a moustache or rosy cheeks, five body colours, five eye colours, and any emoji as a sticker.
+- Save looks by name and switch them from the menu bar's new Outfit menu, or get a surprise look every day.
+- A line under the preview says what he's wearing on top of your look right now, and which setting it comes from.
+
+**Outfits that follow along**
+- Follow the app: a backwards cap and round glasses for coding, a beanie for browsing, popcorn on YouTube, headphones for music, a speech bubble in Slack, a tie in Zoom, a pencil in Notes and a whale in Docker. Each can be Barkley's pick, nothing, your look or a saved look, and the whole thing has its own switch, in Settings and in the Outfit menu.
+- What Claude is doing: headphones while it works, a coffee while it rests, confetti when it's done, with its own switch.
+- What's happening: headphones while music plays, a hard hat while Claude builds or tests, a detective hat while it searches, a chef's hat when he's cooking, a sleep cap late at night.
+
+**More holidays**
+- Eid al-Fitr and Eid al-Adha (from the Islamic calendar), Ramadan, 14 August, Halloween and Valentine's Day, alongside Christmas, New Year, birthdays and Friday sunglasses.
+
 ## 0.4.1
 
 **Lighter on your battery**

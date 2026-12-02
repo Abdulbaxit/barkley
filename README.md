@@ -51,7 +51,20 @@ What's new in each version is in the [changelog](CHANGELOG.md).
 - **Tap him** and he plays one of eight little animations (heart eyes, a wink, dizzy wobbles, a party…), never the same one twice in a row. **Hold** to tickle him. **Slide a finger** along the bar and he watches it and leans towards it.
 - **His whole body moves:** he sways while Claude works, shakes when he needs you, trembles when a command fails, hops when things finish, bobs while you type and breathes while he naps. You can keep him still in Settings.
 - **He strolls along the bar** when you step away, and runs back when you return. After three minutes he naps.
-- **Outfits by the calendar:** a Santa hat in December, a party hat on New Year's, on his birthday (30 November) and on yours if you add it in Settings, and sunglasses on Friday afternoons.
+- **A wardrobe** in Settings, with a live preview:
+  - **Hats:** Santa, party, beanie, cap (forwards or backwards), crown, top hat, chef's hat, hard hat, wizard hat, flower crown, detective hat, sleep cap and prayer cap.
+  - **Glasses:** sunglasses, round, heart, a monocle or an eye patch.
+  - **Other pieces:** headphones or earrings, a bow tie, tie, scarf or bandana, a moustache or rosy cheeks.
+  - **Colours:** five body colours and five eye colours.
+  - **Any emoji as a sticker,** by his ear, on his head, pinned on or in his hand.
+
+  Save looks by name, switch them from the menu bar's **Outfit** menu, or let him surprise you with a new one every day.
+- **Outfits for the day,** each of which you can turn off:
+  - **Holidays:** a Santa hat in December, a prayer cap for Eid al-Fitr and Eid al-Adha (from the Islamic calendar), a crescent moon in Ramadan, a green scarf and 🇵🇰 on 14 August, party hats for New Year and birthdays, a pumpkin at Halloween, heart glasses on Valentine's Day and sunglasses on Friday afternoons.
+  - **The app you're in:** a backwards cap and round glasses for coding (Cursor, VS Code, terminals), a beanie for browsing, popcorn on YouTube, headphones on YouTube Music or Spotify, a speech bubble in Slack or WhatsApp, a tie and headset in Zoom, glasses and a pencil in Notes, and a whale in Docker.
+  - **What Claude is doing:** headphones while it works, a coffee while it rests, confetti when it's done.
+  - **What's happening:** headphones while music plays, a hard hat while Claude builds or tests, a detective hat while it searches, a chef's hat when he's "Cooking", and a sleep cap late at night.
+  - In Settings each app type and moment can use Barkley's pick, nothing, your look or one of your saved looks. **Follow the app** and **What Claude is doing** each have their own switch, and Follow the app is also in the menu bar's **Outfit** menu. Your look comes back afterwards.
 - **Time of day:** heavy eyelids and yawns late at night, and a stretch and a coffee when you're back in the morning.
 - **Haptic feedback.** The Touch Bar has no motor of its own, so Barkley clicks the trackpad's Taptic Engine: a click on every tap, two firm clicks when Claude needs you, a softer one when it finishes. Light, medium, strong or max, or off.
 - **Sounds:** a short sound on every tap, and optionally when Claude needs you or finishes. Barkley has 18 interface sounds of his own (tap, click, soft pop, droplet, wood, glass, chime, swoosh…), made in the app rather than recorded, or pick from macOS's sound effects or add your own. They play as you pick them; set the volume, or turn them off.
@@ -149,7 +162,7 @@ Developed on a 13-inch MacBook Pro (2019, Intel) with macOS 15.
 
 ## Roadmap
 
-- **0.5:** themes, shareable presets, and plugins: any script that prints a line becomes a widget.
+- **0.6:** shareable presets for the bar and the wardrobe, and plugins: any script that prints a line becomes a widget.
 
 ## Credits
 
