@@ -32,7 +32,7 @@ enum Settings {
             "showEmoji": true,
             "showDoNotDisturb": true,
             "showEscape": true,
-            "followApp": true,
+            "calmOnBattery": true,
             "showApp": true,
             "barOrder": "",
             "robotWalks": true,
@@ -69,7 +69,7 @@ enum Settings {
     static var showEmoji: Bool { defaults.bool(forKey: "showEmoji") }
     static var showDoNotDisturb: Bool { defaults.bool(forKey: "showDoNotDisturb") }
     static var showEscape: Bool { defaults.bool(forKey: "showEscape") }
-    static var followApp: Bool { defaults.bool(forKey: "followApp") }
+    static var calmOnBattery: Bool { defaults.bool(forKey: "calmOnBattery") }
     static var showApp: Bool { defaults.bool(forKey: "showApp") }
     static var barOrder: [BarItem] { BarItem.order(from: defaults.string(forKey: "barOrder") ?? "") }
     static var robotWalks: Bool { defaults.bool(forKey: "robotWalks") }

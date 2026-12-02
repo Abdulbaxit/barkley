@@ -36,9 +36,8 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         var progress = true
         var context = true
         var failures = true
-        /// Follow the app you're in: its buttons on the bar, and Claude's status kept short,
-        /// unless you're in the app Claude runs in or it needs you.
-        var adaptive = true
+        /// No swaying or breathing on battery or in Low Power Mode.
+        var calmOnBattery = true
     }
 
     static let trayID = id("tray")
@@ -145,8 +144,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private var appRowKey = ""
     /// The song on YouTube Music, and the like.
     private let appCaption = NSTextField(labelWithString: "")
-    /// The app the Claude session on show runs in, e.g. Cursor.
-    private var claudeHost: String?
 
     // Widgets
     private let meetingLabel = NSTextField(labelWithString: "")
@@ -210,8 +207,46 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
 
         tick()
         statsTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.tick() }
+        // Room to line up with other wakeups, which saves power.
+        statsTimer?.tolerance = 0.5
         show()
         watchOverTheBar()
+    }
+
+    // MARK: Saving power
+
+    /// Nobody can see the bar: the display is asleep, the screen is locked, or you've been away
+    /// long enough for the Touch Bar to dim. Barkley keeps still and does no drawing until you're back.
+    var isQuiet = false {
+        didSet {
+            guard isQuiet != oldValue else { return }
+            if isQuiet {
+                nextBlink?.cancel()
+                animationTimer?.invalidate()
+                animationTimer = nil
+                walkTimer?.invalidate()
+                walkTimer = nil
+                setMotion(.still)
+            } else {
+                if walking {
+                    startWalkTimer()
+                    setMotion(runningBack ? .run : .walk)
+                } else if !performing {
+                    showLook()
+                }
+                tick()
+            }
+        }
+    }
+
+    /// On battery or in Low Power Mode (when that's on in Settings): no ongoing sway or breath.
+    /// Faces, blinks and quick reactions carry on.
+    private var calm = false {
+        didSet { if calm != oldValue, !performing, !isQuiet { showLook() } }
+    }
+
+    private func updateCalm(onBattery: Bool) {
+        calm = options.calmOnBattery && (onBattery || ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
 
     // MARK: Staying on the Touch Bar
@@ -233,6 +268,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(macCameBack), name: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil)
         watchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkStillShown() }
+        watchdog?.tolerance = 0.5
     }
 
     private var watchdog: Timer?
@@ -245,7 +281,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     }
 
     private func checkStillShown() {
-        guard isShown else {
+        guard isShown, !isQuiet else {
             missingSince = nil
             return
         }
@@ -287,7 +323,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
 
     private func optionsChanged(from old: Options) {
         updateLayout()
-        if options.appButtons != old.appButtons || options.appButtonsInline != old.appButtonsInline || options.adaptive != old.adaptive {
+        if options.appButtons != old.appButtons || options.appButtonsInline != old.appButtonsInline {
             rebuildAppRow()
         }
         if options.coversControlStrip != old.coversControlStrip, isShown {
@@ -320,6 +356,8 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     // MARK: Room for the status
 
     private var fitPending = false
+    private var lastRoomKey = ""
+    private var lastStatsKey = ""
 
     /// After the bar has laid itself out.
     private func fitStatusSoon() {
@@ -354,6 +392,9 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         let spacing = CGFloat(items) * Self.itemSpacing + Self.edgeMargin
         setStatusWidth(barWidth - others - besideStatus - spacing)
     }
+
+    /// How much wider a button is on the Touch Bar than AppKit's estimate of it.
+    private static let touchBarButtonPadding: CGFloat = 24
 
     /// The Touch Bar's gap between items, and room kept free so nothing touches.
     private static let itemSpacing: CGFloat = 10
@@ -396,12 +437,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         let question = request?.currentQuestion
         let phase = session?.phase
         showQuestion(question, of: request)
-        if session?.host != claudeHost {
-            claudeHost = session?.host
-            rebuildAppRow()
-        }
-        // In another app, Claude's line stays short so that app's buttons have the room.
-        let brief = options.adaptive && session != nil && !inClaudeApp && phase != .needsYou
 
         // Quick replies, when Claude runs in a terminal tab Barkley can type into.
         let canReply = options.quickReplies && !asking && phase != nil && phase != .needsYou
@@ -455,10 +490,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
                 title = "Ready"
                 color = .labelColor
                 detail = session.project
-            }
-            if brief {
-                let progress = options.progress ? session.progress.map { "\($0.done)/\($0.total)" } : nil
-                detail = progress ?? ""
             }
             // Next to the title, where a long line can't push it out of sight.
             let more = otherSessions > 0 ? " +\(otherSessions)" : ""
@@ -516,7 +547,12 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         }
         badge.stringValue = badgeText
         badge.isHidden = badgeText.isEmpty || walking
-        fitStatusSoon()
+        // Only when something beside the status changed; its own words don't change its room.
+        let roomKey = "\(touchBar.defaultItemIdentifiers.count)|\(badge.isHidden)|\(gauge.isHidden)|\(hostButton.isHidden)|\(status.isHidden)|\(showsReplies)|\(questionKey ?? "")|\(asking)"
+        if roomKey != lastRoomKey {
+            lastRoomKey = roomKey
+            fitStatusSoon()
+        }
 
         // A stroll along the bar when you've stepped away, as long as nothing needs you. "Done"
         // stays on show until Claude Code says it's waiting for your next prompt.
@@ -620,7 +656,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     /// Where he's looking, when following your finger: -1 is all the way left.
     private var gaze: CGFloat = 0
 
-    private struct Drawing: Equatable {
+    private struct Drawing: Hashable {
         let mood: Mascot.Mood
         let blinking: Bool
         let gaze: CGFloat
@@ -630,13 +666,45 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     }
 
     private var drawn: Drawing?
+    /// Finished frames, so a repeating move like a sway is drawn once and then reused.
+    private var frames: [Drawing: (image: CGImage, size: NSSize)] = [:]
 
     private func drawMascot() {
-        // Skips frames where nothing changed, like the pauses between shakes.
-        let drawing = Drawing(mood: face.mood, blinking: face.blinking, gaze: gaze, outfit: outfit, pose: pose, shape: Mascot.shape)
+        // Poses are rounded to steps too small to see, so near-identical frames are skipped
+        // and a repeating move keeps landing on frames it has already drawn.
+        let step = { (value: CGFloat, by: CGFloat) in (value / by).rounded() * by }
+        let rounded = Mascot.Pose(dx: step(pose.dx, 0.002), lift: step(pose.lift, 0.002),
+                                  tilt: step(pose.tilt, 0.25), squash: step(pose.squash, 0.002))
+        let drawing = Drawing(mood: face.mood, blinking: face.blinking, gaze: step(gaze, 0.02), outfit: outfit,
+                              pose: rounded, shape: Mascot.shape)
         guard drawing != drawn else { return }
         drawn = drawing
-        mascot.image = Mascot.image(face.mood, blinking: face.blinking, gaze: gaze, outfit: outfit, pose: pose, room: Mascot.moveRoom)
+        if let frame = frames[drawing] {
+            mascot.frameImage = frame
+            return
+        }
+        let image = Mascot.image(drawing.mood, blinking: drawing.blinking, gaze: drawing.gaze, outfit: drawing.outfit,
+                                 pose: drawing.pose, room: Mascot.moveRoom)
+        guard let frame = Self.render(image) else { return }
+        if frames.count > 400 { frames.removeAll() }
+        frames[drawing] = frame
+        mascot.frameImage = frame
+    }
+
+    /// Draws an image once, at the Touch Bar's 2x resolution.
+    private static func render(_ image: NSImage) -> (image: CGImage, size: NSSize)? {
+        let size = image.size
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        bitmap.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        image.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let cgImage = bitmap.cgImage else { return nil }
+        return (cgImage, size)
     }
 
     /// Off in Settings keeps his body still; his face still changes.
@@ -657,7 +725,8 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private static let easeTime: TimeInterval = 0.15
 
     private func setMotion(_ wanted: Motion) {
-        let new = movesBody ? wanted : .still
+        var new = movesBody && !isQuiet ? wanted : .still
+        if calm, new.isOngoing { new = .still }
         // A looping motion that's already playing carries on; one that plays once starts again.
         guard new != motion || new.duration != nil else { return }
         motion = new
@@ -668,6 +737,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         if new == .still, pose == .still { return }
 
         let timer = Timer(timeInterval: 1 / new.framesPerSecond, repeats: true) { [weak self] _ in self?.stepMotion() }
+        timer.tolerance = 0.1 / new.framesPerSecond
         RunLoop.main.add(timer, forMode: .common)
         motionTimer = timer
         stepMotion()
@@ -846,8 +916,14 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         gauge.isHidden = true
         updateLayout()
         setMotion(.walk)
+        startWalkTimer()
+    }
+
+    private func startWalkTimer() {
+        walkTimer?.invalidate()
         lastStep = Date()
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.stepWalk() }
+        let timer = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in self?.stepWalk() }
+        timer.tolerance = 0.005
         RunLoop.main.add(timer, forMode: .common)
         walkTimer = timer
     }
@@ -925,7 +1001,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     /// sometimes two in a row, and when he's calm, now and then a glance, a hop or a wiggle.
     private func scheduleBlink(after delay: TimeInterval = .random(in: 2...4.5)) {
         let blink = DispatchWorkItem { [weak self] in
-            guard let self, !self.performing, let look = self.mascotLook, look.animation == .none else { return }
+            guard let self, !self.performing, !self.isQuiet, let look = self.mascotLook, look.animation == .none else { return }
             if look.mood == .drowsy, Int.random(in: 0..<4) == 0 {
                 // A big yawn and a stretch.
                 self.showFace(.yawn)
@@ -999,16 +1075,8 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         return AppActions.Context(bundleID: app.bundleIdentifier, name: app.localizedName, windowTitle: title)
     }
 
-    /// You're in the app Claude Code runs in.
-    private var inClaudeApp: Bool {
-        claudeHost != nil && frontApp?.bundleIdentifier == claudeHost
-    }
-
-    /// The app's buttons go on the bar itself when you choose that, or, with "follow the app",
-    /// whenever you're somewhere other than where Claude runs.
-    private var appButtonsOnBar: Bool {
-        options.appButtonsInline || (options.adaptive && !inClaudeApp)
-    }
+    /// The app's buttons live behind its icon, and go on the bar itself only when you choose that.
+    private var appButtonsOnBar: Bool { options.appButtonsInline }
 
     private static let dockerApp = "com.docker.docker"
 
@@ -1114,7 +1182,10 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         dockerButton.contentTintColor = state == .daemonOff ? .secondaryLabelColor : nil
         updateLayout()
         if detailKind == .docker { openDetail(.docker) }
-        if frontApp?.bundleIdentifier == Self.dockerApp { rebuildAppRow() }
+        if frontApp?.bundleIdentifier == Self.dockerApp {
+            rebuildAppRow()
+            if detailKind == .app { openDetail(.app) }
+        }
     }
 
     func showServers(_ servers: [ServersMonitor.Server]) {
@@ -1169,11 +1240,18 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         var views: [NSView] = [back]
         switch kind {
         case .app:
-            views += actionButtons(appActions, action: #selector(actionTapped(_:)))
-            let handBack = NSButton(title: "\(appName)'s Touch Bar", target: self, action: #selector(handBackTapped))
-            handBack.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
-            handBack.imagePosition = .imageLeading
+            // Docker Desktop's menu is your containers, to start and stop.
+            // A small icon beside the back button, so the app's buttons run to the bar's edge,
+            // where a button cut off plainly means there's more to swipe to.
+            let handBack = NSButton(title: "", target: self, action: #selector(handBackTapped))
+            setSymbol("rectangle.on.rectangle", on: handBack, description: "Use \(appName)'s own Touch Bar")
+            handBack.toolTip = "Use \(appName)'s own Touch Bar"
             views.append(handBack)
+            if appContext?.bundleID == Self.dockerApp, case let .containers(list) = docker, !list.isEmpty {
+                views.append(swipeRow(containerButtons(), maxWidth: menuRoom()))
+            } else {
+                views.append(contentsOf: appMenuButtons())
+            }
         case .docker:
             guard case .containers = docker else { return }
             views += containerButtons()
@@ -1206,14 +1284,21 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     // MARK: Stats
 
     private func tick() {
+        let reading = Battery.read()
+        updateCalm(onBattery: reading.map { !$0.isPluggedIn } ?? false)
+        guard !isQuiet else { return }
         if let percent = cpuMeter.percent() { cpu.stringValue = "CPU \(percent)%" }
-        if let reading = Battery.read() {
+        if let reading {
             battery.stringValue = "\(reading.percent)%" + (reading.isCharging ? " ⚡︎" : reading.isPluggedIn ? " ⏚" : "")
         }
         clock.stringValue = clockFormat.string(from: Date())
         if options.coversControlStrip { levels.refresh() }
         followFrontWindow()
-        fitStatus()
+        let statsKey = "\(cpu.stringValue.count)|\(battery.stringValue.count)|\(clock.stringValue.count)|\(touchBar.defaultItemIdentifiers.count)"
+        if statsKey != lastStatsKey {
+            lastStatsKey = statsKey
+            fitStatus()
+        }
     }
 
     // MARK: Taps
@@ -1229,9 +1314,11 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
 
     /// Opens the app's buttons in their own bar; for an app without any, hands the Touch Bar
     /// back to it instead.
+    /// Opens the app's buttons as a menu, with their names. An app without any hands the Touch
+    /// Bar straight back to itself.
     @objc private func appTapped() {
         Haptics.shared.tap()
-        if appActions.isEmpty || options.appButtonsInline {
+        if appActions.isEmpty {
             hide()
         } else {
             openDetail(.app)
@@ -1282,6 +1369,12 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private func decide(_ decision: ClaudeHub.Decision) {
         Haptics.shared.tap()
         onDecision?(decision)
+    }
+
+    /// A button in the app's menu: does it, and the menu stays open for the next one.
+    @objc private func menuActionTapped(_ sender: NSButton) {
+        guard appActions.indices.contains(sender.tag) else { return }
+        perform(appActions[sender.tag].shortcut)
     }
 
     @objc private func actionTapped(_ sender: NSButton) {
@@ -1568,6 +1661,70 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         button.bezelColor = color
         button.isHidden = true
         return button
+    }
+
+    /// The app's menu: its buttons with their names, in a row you can swipe when they don't all
+    /// fit, after the song that's playing on YouTube Music.
+    private func appMenuButtons() -> [NSView] {
+        var views: [NSView] = []
+        var songWidth: CGFloat = 0
+        if let context = appContext, let caption = AppActions.caption(for: context) {
+            let song = NSTextField(labelWithString: caption)
+            song.textColor = .secondaryLabelColor
+            song.lineBreakMode = .byTruncatingTail
+            song.translatesAutoresizingMaskIntoConstraints = false
+            songWidth = min(240, song.fittingSize.width)
+            song.widthAnchor.constraint(equalToConstant: songWidth).isActive = true
+            views.append(song)
+        }
+        let named = appActions.enumerated().map { index, appAction -> NSButton in
+            let button = NSButton(title: appAction.title, target: self, action: #selector(menuActionTapped(_:)))
+            button.image = NSImage(systemSymbolName: appAction.symbol, accessibilityDescription: nil)
+            button.imagePosition = .imageLeading
+            button.tag = index
+            return button
+        }
+        views.append(swipeRow(named, maxWidth: menuRoom(besides: songWidth)))
+        return views
+    }
+
+    /// The room a menu's row of buttons has: the bar's width, less the back and hand-back
+    /// buttons, the gaps between them, and anything else beside the row.
+    private func menuRoom(besides other: CGFloat = 0) -> CGFloat {
+        let barWidth = touchBar.item(forIdentifier: Self.companionID)?.view?.window?.contentView?.bounds.width ?? 1000
+        let buttons: CGFloat = 50 + 50
+        let gaps = CGFloat(other > 0 ? 3 : 2) * Self.itemSpacing
+        return max(200, barWidth - buttons - gaps - other - 4)
+    }
+
+    /// A row that scrolls sideways under your finger when it's wider than `maxWidth`.
+    private func swipeRow(_ views: [NSView], maxWidth: CGFloat) -> NSView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .horizontal
+        stack.alignment = .centerY
+        stack.spacing = 6
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        // Touch Bar buttons are roomier than the sizes AppKit works out before they're on the bar.
+        let needed = stack.fittingSize.width + CGFloat(views.count) * Self.touchBarButtonPadding
+        guard needed > maxWidth else { return stack }
+        let width = maxWidth
+
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.horizontalScrollElasticity = .allowed
+        scroll.verticalScrollElasticity = .none
+        scroll.documentView = stack
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            scroll.widthAnchor.constraint(equalToConstant: width),
+            scroll.heightAnchor.constraint(equalToConstant: 30),
+            stack.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentView.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+        ])
+        return scroll
     }
 
     private func row(_ views: [NSView], spacing: CGFloat) -> NSStackView {

@@ -54,6 +54,7 @@ private struct SettingsView: View {
     @AppStorage("robotShape") private var robotShape = Mascot.Shape.wider.rawValue
     @AppStorage("robotMoves") private var robotMoves = true
     @AppStorage("robotWalks") private var robotWalks = true
+    @AppStorage("calmOnBattery") private var calmOnBattery = true
     @AppStorage("robotTouch") private var robotTouch = true
     @AppStorage("timeOfDay") private var timeOfDay = true
     @AppStorage("outfits") private var outfits = true
@@ -69,7 +70,6 @@ private struct SettingsView: View {
     // Everything else
     @AppStorage("appButtons") private var appButtons = true
     @AppStorage("appButtonsInline") private var appButtonsInline = false
-    @AppStorage("followApp") private var followApp = true
     @AppStorage("suggestions") private var suggestions = true
     @AppStorage("appleSuggestions") private var appleSuggestions = true
     @AppStorage("focusMinutes") private var focusMinutes = 25
@@ -128,6 +128,8 @@ private struct SettingsView: View {
                 Toggle("Let him hop, tilt and wiggle", isOn: $robotMoves)
                 Toggle("Stroll along the bar when I step away", isOn: $robotWalks)
                     .disabled(!robotMoves)
+                Toggle("Calmer on battery and in Low Power Mode: no swaying or breathing, to save energy", isOn: $calmOnBattery)
+                    .disabled(!robotMoves)
                 Toggle("Follow my finger, and giggle when I hold him", isOn: $robotTouch)
                 Toggle("Sleepy late at night, a coffee in the morning", isOn: $timeOfDay)
                 Toggle("Seasonal outfits (Santa hat in December, party hats, Friday sunglasses)", isOn: $outfits)
@@ -163,14 +165,12 @@ private struct SettingsView: View {
 
             Section(
                 header: Text("App buttons"),
-                footer: Text("Chrome's buttons follow the site: video controls on YouTube, music controls and the song on YouTube Music. Docker Desktop shows your containers to start and stop.")
+                footer: Text("Tap the app's icon for its buttons. Chrome's follow the site: video controls on YouTube, music controls and the song on YouTube Music. Docker Desktop's menu is your containers, to start and stop.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             ) {
                 Toggle("Buttons for the app you're using", isOn: $appButtons)
-                Toggle("Follow the app: its buttons on the bar, and Claude's status kept short, unless you're in the app Claude runs in", isOn: $followApp)
-                    .disabled(!appButtons)
-                Toggle("Always show them on the bar instead of behind the app's icon", isOn: $appButtonsInline)
+                Toggle("Show them on the bar instead of in a menu behind the app's icon", isOn: $appButtonsInline)
                     .disabled(!appButtons)
             }
 

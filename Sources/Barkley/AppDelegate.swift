@@ -25,6 +25,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Counts the seconds up while Claude works, like Claude Code's own timer.
     private var turnTimer: Timer?
     private var turnTicks = 0
+    /// Nobody can see the Touch Bar (see `updateQuiet`).
+    private var isQuiet = false
+    private var displayAsleep = false
+    private var screenLocked = false
 
     /// Apps whose own Touch Bar has Apple's typing suggestions.
     private static let appleSuggestionApps: Set<String> = [
@@ -74,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bar.doNotDisturb.onMissingShortcut = { [weak self] in self?.explainDoNotDisturb() }
         setUpWidgets()
         setUpSuggestions()
+        watchTheScreen()
 
         server.onReady = { [weak self] port in
             guard let self else { return }
@@ -118,7 +123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Widgets
 
     private func setUpWidgets() {
-        pet.onChange = { [weak self] in self?.render() }
+        pet.onChange = { [weak self] in
+            self?.updateQuiet()
+            self?.render()
+        }
         pet.onWake = { [weak self] slept in
             // A proper night's sleep, or at least a long break, ends with a stretch and a coffee.
             if Settings.timeOfDay, Outfits.isMorning(), slept >= 20 * 60 { self?.bar.wakeUp(animated: true) }
@@ -166,11 +174,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func applyWidgetSettings() {
         focus.minutes = Settings.focusMinutes
-        if Settings.showGit { bar.git.start() } else { bar.git.stop() }
-        if Settings.showNowPlaying { bar.nowPlaying.start() } else { bar.nowPlaying.stop() }
+        // While nobody can see the bar, the widgets that run commands every few seconds rest.
+        if Settings.showGit, !isQuiet { bar.git.start() } else { bar.git.stop() }
+        if Settings.showNowPlaying, !isQuiet { bar.nowPlaying.start() } else { bar.nowPlaying.stop() }
         if Settings.showClipboard { bar.clipboard.start() } else { bar.clipboard.stop() }
         updateDocker()
-        if Settings.showServers { servers.start() } else { servers.stop() }
+        if Settings.showServers, !isQuiet { servers.start() } else { servers.stop() }
         if Settings.showCI && ci.isInstalled { ci.start() } else { ci.stop() }
 
         guard Settings.showMeeting else { return meetings.stop() }
@@ -234,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             progress: Settings.showProgress,
             context: Settings.showContext,
             failures: Settings.showFailures,
-            adaptive: Settings.followApp
+            calmOnBattery: Settings.calmOnBattery
         )
         applyWidgetSettings()
         if Settings.suggestions {
@@ -253,6 +262,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     alert("Couldn't update Claude Code's settings", error.localizedDescription)
                 }
             }
+        }
+    }
+
+    // MARK: Saving power
+
+    private func watchTheScreen() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let screen: [(NSNotification.Name, Bool)] = [
+            (NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false),
+        ]
+        for (name, asleep) in screen {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.displayAsleep = asleep
+                self?.updateQuiet()
+            }
+        }
+        // Locked, or another user switched in.
+        let locks: [(NSNotification.Name, NotificationCenter, Bool)] = [
+            (NSNotification.Name("com.apple.screenIsLocked"), DistributedNotificationCenter.default(), true),
+            (NSNotification.Name("com.apple.screenIsUnlocked"), DistributedNotificationCenter.default(), false),
+            (NSWorkspace.sessionDidResignActiveNotification, workspace, true),
+            (NSWorkspace.sessionDidBecomeActiveNotification, workspace, false),
+        ]
+        for (name, center, locked) in locks {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.screenLocked = locked
+                self?.updateQuiet()
+            }
+        }
+    }
+
+    /// Quiet when the display is asleep, the screen is locked, or you've been away for a minute
+    /// (when the Touch Bar dims). Barkley stops animating and the busier widgets rest; everything
+    /// catches up the moment you're back.
+    private func updateQuiet() {
+        let quiet = displayAsleep || screenLocked || pet.isAway
+        guard quiet != isQuiet else { return }
+        isQuiet = quiet
+        log.info("Quiet: \(quiet, privacy: .public)")
+        bar.isQuiet = quiet
+        applyWidgetSettings()
+        updateDocker()
+        if !quiet {
+            hub.readActiveTranscripts()
+            render()
         }
     }
 
@@ -326,11 +380,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateDocker()
     }
 
-    /// Docker is checked for its widget, and while Docker Desktop is in front so its row can
+    /// Docker is checked for its widget, and while Docker Desktop is in front so its menu can
     /// list your containers.
     private func updateDocker() {
         let dockerInFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.docker.docker"
-        if docker.isInstalled, Settings.showDocker || (Settings.followApp && dockerInFront) {
+        if docker.isInstalled, !isQuiet, Settings.showDocker || dockerInFront {
             docker.start()
         } else {
             docker.stop()
@@ -360,11 +414,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let working = hub.sessions.values.contains { $0.turnStarted != nil }
         if working, turnTimer == nil {
             turnTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                guard let self else { return }
+                // The running timer and Claude's latest line only matter while someone can see them.
+                guard let self, !self.isQuiet else { return }
                 self.turnTicks += 1
                 if self.turnTicks % 3 == 0 { self.hub.readActiveTranscripts() }
                 self.render()
             }
+            turnTimer?.tolerance = 0.1
         } else if !working {
             turnTimer?.invalidate()
             turnTimer = nil

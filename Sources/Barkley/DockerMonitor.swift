@@ -30,6 +30,7 @@ final class DockerMonitor {
         guard timer == nil else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 2
     }
 
     func stop() {

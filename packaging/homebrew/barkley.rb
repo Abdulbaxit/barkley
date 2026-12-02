@@ -2,8 +2,8 @@
 # as Casks/barkley.rb, so people can run: brew install --cask abdulbaxit/barkley/barkley
 # For each release, set the version and the sha256 that scripts/release.sh prints.
 cask "barkley" do
-  version "0.4.0"
-  sha256 "3e28db138ef80a115250df71c94de2b3a0459007e34c34a84ff226f52174d918"
+  version "0.4.1"
+  sha256 "e764584f4d7f186b0965d743917aeec5c8c686c0f9d32cee8e95601155a0f32f"
 
   url "https://github.com/Abdulbaxit/barkley/releases/download/v#{version}/Barkley-#{version}.zip"
   name "Barkley"

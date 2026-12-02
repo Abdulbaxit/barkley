@@ -3,10 +3,12 @@ import AppKit
 /// Barkley on the Touch Bar. Reads touches directly rather than acting like a button, so he can
 /// tell a tap from a long press, and follow a finger that slides along the bar.
 final class MascotView: NSView {
-    var image: NSImage? {
+    /// A finished frame, already drawn: it goes straight to the view's layer, so showing a new
+    /// frame costs no drawing at all.
+    var frameImage: (image: CGImage, size: NSSize)? {
         didSet {
-            if image?.size != oldValue?.size { invalidateIntrinsicContentSize() }
-            needsDisplay = true
+            if frameImage?.size != oldValue?.size { invalidateIntrinsicContentSize() }
+            layer?.contents = frameImage?.image
         }
     }
 
@@ -24,22 +26,30 @@ final class MascotView: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        allowedTouchTypes = [.direct]
+        setUp()
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        setUp()
+    }
+
+    private func setUp() {
         allowedTouchTypes = [.direct]
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        layer?.contentsGravity = .center
+        layer?.contentsScale = 2
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.contents = frameImage?.image
     }
 
     override var intrinsicContentSize: NSSize {
-        image?.size ?? NSSize(width: 60, height: 30)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let image else { return }
-        let origin = NSPoint(x: (bounds.width - image.size.width) / 2, y: (bounds.height - image.size.height) / 2)
-        image.draw(in: NSRect(origin: origin, size: image.size))
+        frameImage?.size ?? NSSize(width: 60, height: 30)
     }
 
     override func touchesBegan(with event: NSEvent) {

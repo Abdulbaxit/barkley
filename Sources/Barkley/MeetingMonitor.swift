@@ -38,6 +38,7 @@ final class MeetingMonitor {
         guard timer == nil else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 3
     }
 
     func stop() {

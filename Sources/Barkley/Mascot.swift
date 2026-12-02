@@ -98,7 +98,7 @@ enum Mascot {
 
     /// How his whole body is posed: moved, tilted and squashed. Distances are shares of his
     /// height, so a pose looks the same at every size.
-    struct Pose: Equatable {
+    struct Pose: Hashable {
         /// Sideways; right is positive.
         var dx: CGFloat = 0
         /// Up is positive.

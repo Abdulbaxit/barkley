@@ -36,6 +36,7 @@ final class CIMonitor {
     func start() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 45, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 5
         refresh()
     }
 

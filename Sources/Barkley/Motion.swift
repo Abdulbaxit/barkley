@@ -28,9 +28,19 @@ enum Motion: Equatable {
     /// Slow motions redraw less often, to save power.
     var framesPerSecond: Double {
         switch self {
-        case .breathe: return 10
-        case .sway: return 15
+        case .breathe: return 8
+        case .sway: return 10
+        case .bob, .walk: return 20
         default: return 30
+        }
+    }
+
+    /// Moves that carry on for as long as a mood lasts, rather than playing once. These are the
+    /// ones left out to save power.
+    var isOngoing: Bool {
+        switch self {
+        case .sway, .breathe, .bob: return true
+        default: return false
         }
     }
 

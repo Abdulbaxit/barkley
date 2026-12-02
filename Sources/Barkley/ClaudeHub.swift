@@ -251,13 +251,18 @@ final class ClaudeHub {
     }
 
     private var reading: Set<String> = []
+    private var lastRead: [String: (size: UInt64, turn: Date?)] = [:]
 
     /// Picks up the latest line Claude wrote and how full its context is, off the main thread.
     /// Only lines from the current turn count, so a new prompt doesn't show the last answer.
     func readTranscript(of sessionID: String) {
         guard let session = sessions[sessionID], let path = session.transcript, !reading.contains(sessionID) else { return }
-        reading.insert(sessionID)
         let turnStarted = session.turnStarted
+        // Transcripts get large; only read one again once it has grown.
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.uint64Value ?? 0
+        if let last = lastRead[sessionID], last.size == size, last.turn == turnStarted { return }
+        lastRead[sessionID] = (size, turnStarted)
+        reading.insert(sessionID)
         DispatchQueue.global(qos: .utility).async {
             let found = TranscriptReader.read(path, since: turnStarted)
             DispatchQueue.main.async {

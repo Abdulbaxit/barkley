@@ -61,6 +61,7 @@ final class FocusTimer {
         state = .running(until: Date().addingTimeInterval(seconds))
         ticker?.invalidate()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        ticker?.tolerance = 0.1
         onChange?()
     }
 

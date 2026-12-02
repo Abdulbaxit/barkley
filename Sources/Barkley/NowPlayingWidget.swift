@@ -44,6 +44,7 @@ final class NowPlayingWidget: NSObject {
     func start() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 0.5
         refresh()
     }
 

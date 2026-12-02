@@ -31,7 +31,8 @@ final class ClipboardWidget: NSObject {
     func start() {
         guard timer == nil else { return }
         changeCount = NSPasteboard.general.changeCount
-        timer = Timer.scheduledTimer(withTimeInterval: 0.75, repeats: true) { [weak self] _ in self?.poll() }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.poll() }
+        timer?.tolerance = 0.25
     }
 
     func stop() {

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.1
+
+**Lighter on your battery**
+- Barkley rests when nobody can see him: with the display asleep, the screen locked, or a minute after you step away (when the Touch Bar dims), he stops animating and the busier widgets pause. Measured while away: 0.00% CPU, down from about 6%.
+- Each frame of him is drawn once and reused, and slow moves use fewer frames a second.
+- On battery or in Low Power Mode he skips the ongoing sway and breathing; faces and quick reactions carry on. Settings → Barkley can turn this off.
+- Claude Code transcripts are only re-read when they change, and background checks run less often, with room to line up with other wakeups.
+
+**App buttons in a menu**
+- The app's buttons now live behind its icon: tap it for a menu of them, with their names. A row that doesn't fit scrolls.
+- Docker Desktop's menu lists your containers, and YouTube Music's shows the song that's playing.
+- The button that hands the Touch Bar back to the app is now a small icon beside back, so it never covers the menu.
+- Claude's status uses its full width in every app.
+
 ## 0.4.0
 
 The first public release. Everything below arrives together.

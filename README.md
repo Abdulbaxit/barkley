@@ -56,6 +56,8 @@ What's new in each version is in the [changelog](CHANGELOG.md).
 - **Haptic feedback.** The Touch Bar has no motor of its own, so Barkley clicks the trackpad's Taptic Engine: a click on every tap, two firm clicks when Claude needs you, a softer one when it finishes. Light, medium, strong or max, or off.
 - **Sounds:** a short sound on every tap, and optionally when Claude needs you or finishes. Barkley has 18 interface sounds of his own (tap, click, soft pop, droplet, wood, glass, chime, swoosh…), made in the app rather than recorded, or pick from macOS's sound effects or add your own. They play as you pick them; set the volume, or turn them off.
 
+**Light on your battery.** When nobody can see him (the display asleep, the screen locked, or a minute away, when the Touch Bar dims), Barkley stops animating and his busier widgets rest, so he uses next to no power; everything catches up the moment you're back. Each frame of him is drawn once and reused, and on battery or in Low Power Mode he skips the ongoing sway and breathing (you can turn that off in Settings).
+
 He only reads how long it's been since your last key or click, never what you type (word suggestions, below, are separate and optional).
 
 ### Widgets
@@ -76,7 +78,7 @@ They appear when there's something to show, and the least useful step aside when
 ### Everyday bits
 
 - **Word suggestions while you type**, like Apple's. In Apple's own apps (Notes, Mail, Safari, Messages, Pages…) Barkley steps aside so Apple's suggestions show; everywhere else he shows his own, from macOS's on-device spell checker. Terminals and password fields are left alone.
-- **Buttons for the app you're using**, which change as you switch apps. When you're somewhere other than the app Claude runs in, Claude's status shrinks to a short line ("Working… 2m") and the app's buttons take the room; back in Claude's app, the full status returns, and anything that needs you always shows in full. Each button presses one of the app's own keyboard shortcuts.
+- **Buttons for the app you're using.** The app's icon sits on the bar and changes as you switch apps; tap it and that app's buttons open as a menu, each pressing one of the app's own keyboard shortcuts.
 
   | App | Buttons |
   |---|---|
@@ -94,7 +96,7 @@ They appear when there's something to show, and the least useful step aside when
   | Zoom | Mute, video, share screen |
   | Anything else | Previous, play/pause, next |
 
-  Browsers follow the site from the window's title, through the Accessibility permission Barkley already has. Tap the app's icon to hand the Touch Bar back to the app itself; Barkley in the Control Strip brings him back.
+  Browsers follow the site from the window's title, through the Accessibility permission Barkley already has. Tap the app's icon and all its buttons open as a menu, with their names; swipe if they don't all fit. The menu's last button hands the Touch Bar back to the app itself, and Barkley in the Control Strip brings him back.
 
 - An Esc key, CPU, battery and the time. The Control Strip (brightness, volume, Siri) stays on the right, or Barkley can cover the whole bar and bring his own **brightness and volume**, which work like Apple's: touch the icon and slide to change it there and then, or tap it for a full-width slider that closes itself after a few seconds.
 - **Settings** (⌘, from the menu): every part has its own switch, and you **drag the Touch Bar items into any order**, with a gap that splits the left side from the right.
