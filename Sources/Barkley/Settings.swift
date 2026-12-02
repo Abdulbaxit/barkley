@@ -13,13 +13,9 @@ enum Settings {
             "showCPU": true,
             "showBattery": true,
             "showClock": true,
-            "answerPermissions": true,
-            "showFocus": true,
-            "focusMinutes": 25,
             "showCI": true,
             "showDocker": true,
             "showServers": true,
-            "showMeeting": false,
             "appButtonsInline": false,
             "robotShape": Mascot.Shape.wider.rawValue,
             "robotMoves": true,
@@ -32,12 +28,10 @@ enum Settings {
             "claudeOutfits": true,
             "occasionLooks": "",
             "birthday": "",
-            "quickReplies": true,
             "showGit": true,
             "showNowPlaying": true,
             "showClipboard": true,
             "showEmoji": true,
-            "showDoNotDisturb": true,
             "showEscape": true,
             "calmOnBattery": true,
             "showApp": true,
@@ -45,7 +39,6 @@ enum Settings {
             "robotWalks": true,
             "robotTouch": true,
             "timeOfDay": true,
-            "showProgress": true,
             "showContext": true,
             "showFailures": true,
             "sounds": true,
@@ -63,7 +56,6 @@ enum Settings {
         }
         defaults.register(defaults: [
             "suggestions": true,
-            "appleSuggestions": true,
         ])
     }
 
@@ -101,12 +93,10 @@ enum Settings {
     }
     /// Yours, as "MM-dd", for a party hat; empty when not given.
     static var birthday: String? { defaults.string(forKey: "birthday").flatMap { $0.isEmpty ? nil : $0 } }
-    static var quickReplies: Bool { defaults.bool(forKey: "quickReplies") }
     static var showGit: Bool { defaults.bool(forKey: "showGit") }
     static var showNowPlaying: Bool { defaults.bool(forKey: "showNowPlaying") }
     static var showClipboard: Bool { defaults.bool(forKey: "showClipboard") }
     static var showEmoji: Bool { defaults.bool(forKey: "showEmoji") }
-    static var showDoNotDisturb: Bool { defaults.bool(forKey: "showDoNotDisturb") }
     static var showEscape: Bool { defaults.bool(forKey: "showEscape") }
     static var calmOnBattery: Bool { defaults.bool(forKey: "calmOnBattery") }
     static var showApp: Bool { defaults.bool(forKey: "showApp") }
@@ -114,24 +104,16 @@ enum Settings {
     static var robotWalks: Bool { defaults.bool(forKey: "robotWalks") }
     static var robotTouch: Bool { defaults.bool(forKey: "robotTouch") }
     static var timeOfDay: Bool { defaults.bool(forKey: "timeOfDay") }
-    static var showProgress: Bool { defaults.bool(forKey: "showProgress") }
     static var showContext: Bool { defaults.bool(forKey: "showContext") }
     static var showFailures: Bool { defaults.bool(forKey: "showFailures") }
     static var sounds: Bool { defaults.bool(forKey: "sounds") }
     static var soundVolume: Float { Float(defaults.double(forKey: "soundVolume")) }
     static var suggestions: Bool { defaults.bool(forKey: "suggestions") }
-    static var appleSuggestions: Bool { defaults.bool(forKey: "appleSuggestions") }
 
-    static var showFocus: Bool { defaults.bool(forKey: "showFocus") }
-    static var focusMinutes: Int { max(1, defaults.integer(forKey: "focusMinutes")) }
     static var showCI: Bool { defaults.bool(forKey: "showCI") }
     static var showDocker: Bool { defaults.bool(forKey: "showDocker") }
     static var showServers: Bool { defaults.bool(forKey: "showServers") }
 
-    static var showMeeting: Bool {
-        get { defaults.bool(forKey: "showMeeting") }
-        set { defaults.set(newValue, forKey: "showMeeting") }
-    }
 
     /// The last folder Claude Code worked in, so CI status survives the session ending.
     static var lastProjectDirectory: String? {
@@ -163,8 +145,4 @@ enum Settings {
     static var showBattery: Bool { defaults.bool(forKey: "showBattery") }
     static var showClock: Bool { defaults.bool(forKey: "showClock") }
 
-    static var answerPermissions: Bool {
-        get { defaults.bool(forKey: "answerPermissions") }
-        set { defaults.set(newValue, forKey: "answerPermissions") }
-    }
 }

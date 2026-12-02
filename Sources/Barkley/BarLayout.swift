@@ -3,8 +3,8 @@ import Foundation
 /// Everything that can sit on Barkley's bar, in the order you choose in Settings. Items before
 /// the gap sit on the left; the gap pushes the rest to the right.
 enum BarItem: String, CaseIterable, Identifiable {
-    case escape, barkley, meeting, app, gap
-    case music, focus, doNotDisturb, git, checks, docker, servers, clipboard, emoji
+    case escape, barkley, app, gap
+    case music, git, checks, docker, servers, clipboard, emoji
     case cpu, battery, clock, controls
 
     var id: String { rawValue }
@@ -13,12 +13,9 @@ enum BarItem: String, CaseIterable, Identifiable {
         switch self {
         case .escape: return "Esc key"
         case .barkley: return "Barkley and Claude Code"
-        case .meeting: return "Next meeting (asks for Calendar access)"
         case .app: return "The app you're using"
         case .gap: return "Gap: items below sit on the right"
         case .music: return "Now playing in Music and Spotify"
-        case .focus: return "Focus timer"
-        case .doNotDisturb: return "Do Not Disturb (needs a Shortcut)"
         case .git: return "Git branch and changed files"
         case .checks: return "Pull request checks (uses gh)"
         case .docker: return "Docker containers"
@@ -36,12 +33,9 @@ enum BarItem: String, CaseIterable, Identifiable {
         switch self {
         case .escape: return "escape"
         case .barkley: return "face.smiling"
-        case .meeting: return "calendar"
         case .app: return "app"
         case .gap: return "arrow.left.and.right"
         case .music: return "music.note"
-        case .focus: return "timer"
-        case .doNotDisturb: return "moon"
         case .git: return "arrow.triangle.branch"
         case .checks: return "checkmark.circle"
         case .docker: return "shippingbox"
@@ -60,11 +54,8 @@ enum BarItem: String, CaseIterable, Identifiable {
         switch self {
         case .escape: return "showEscape"
         case .barkley, .gap: return nil
-        case .meeting: return "showMeeting"
         case .app: return "showApp"
         case .music: return "showNowPlaying"
-        case .focus: return "showFocus"
-        case .doNotDisturb: return "showDoNotDisturb"
         case .git: return "showGit"
         case .checks: return "showCI"
         case .docker: return "showDocker"

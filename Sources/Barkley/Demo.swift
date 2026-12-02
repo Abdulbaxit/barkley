@@ -1,7 +1,7 @@
 import AppKit
 
 /// Plays a short, made-up Claude Code session, so the bar can be seen without connecting
-/// Claude Code: a to-do list, a failed build, a permission prompt and a question. In showcase
+/// Claude Code: a failed build, a permission prompt and a question. In showcase
 /// mode (`Barkley --showcase`, for recording the README's GIF) it answers them itself and
 /// finishes with a few tap animations.
 final class Demo {
@@ -23,9 +23,7 @@ final class Demo {
 
         after(0) { self.send("SessionStart", ["model": "claude-opus-5-5"], host: host) }
         after(1.5) { self.send("UserPromptSubmit") }
-        after(2.5) { self.todos(done: 0) }
         after(3.5) { self.send("PreToolUse", ["tool_name": "Edit", "tool_input": ["file_path": "/Users/you/barkley/BarController.swift"]]) }
-        after(6) { self.todos(done: 1) }
         after(6.5) { self.send("PreToolUse", ["tool_name": "Bash", "tool_input": ["command": "swift build"]]) }
         after(8.5) {
             self.send("PostToolUseFailure", ["tool_name": "Bash", "tool_input": ["command": "swift build"], "error": "Exit code 1"])
@@ -48,7 +46,6 @@ final class Demo {
     }
 
     private func askQuestion(host: String?) {
-        after(1.5) { self.todos(done: 2) }
         after(3) {
             let event = self.event("PermissionRequest", [
                 "tool_name": "AskUserQuestion",
@@ -69,7 +66,6 @@ final class Demo {
     }
 
     private func finish() {
-        after(1.5) { self.todos(done: 3) }
         after(2) { self.send("Stop", ["last_assistant_message": "All done: Barkley is ready to ship."]) }
         if showcase {
             for delay in [6.0, 10.5, 15.0] {
@@ -79,14 +75,6 @@ final class Demo {
         } else {
             after(12) { self.send("SessionEnd") }
         }
-    }
-
-    private func todos(done: Int) {
-        let steps = [("Draw the robot", "Drawing the robot"), ("Teach him to hop", "Teaching him to hop"), ("Ship it", "Shipping it")]
-        let todos: [[String: Any]] = steps.enumerated().map { index, step in
-            ["content": step.0, "activeForm": step.1, "status": index < done ? "completed" : index == done ? "in_progress" : "pending"]
-        }
-        send("PostToolUse", ["tool_name": "TodoWrite", "tool_input": ["todos": todos]])
     }
 
     private func send(_ name: String, _ extra: [String: Any] = [:], host: String? = nil) {

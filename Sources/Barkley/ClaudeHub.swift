@@ -3,9 +3,6 @@ import Foundation
 /// Turns Claude Code hook events into what Barkley shows, and holds permission requests until
 /// they're answered on the Touch Bar.
 final class ClaudeHub {
-    /// Where the hook server puts the terminal a hook came from.
-    static let ttyKey = "_barkley_tty"
-
     enum Phase: Int, Comparable {
         case ready, done, thinking, working, needsYou
 
@@ -40,11 +37,7 @@ final class ClaudeHub {
         /// The latest line Claude wrote in this turn.
         var said: String?
         var transcript: String?
-        /// The terminal it runs in, e.g. "ttys003"; nil inside an editor's Claude panel.
-        var tty: String?
         var model: String?
-        /// Claude's to-do list for this session.
-        var tasks: [Todo] = []
         /// How much of the context window the latest request used, in tokens.
         var contextTokens: Int?
         /// When a command last failed, for his worried face.
@@ -53,31 +46,12 @@ final class ClaudeHub {
         var tool: String?
         var command: String?
 
-        /// Done and total, while there's a list worth showing.
-        var progress: (done: Int, total: Int, current: String?)? {
-            guard !tasks.isEmpty else { return nil }
-            let done = tasks.filter { $0.status == .completed }.count
-            let current = tasks.first { $0.status == .inProgress }.map { $0.activeForm ?? $0.subject }
-            return (done, tasks.count, current)
-        }
-
         /// The share of the context window used, from 0 to 1.
         var contextUsed: Double? {
             guard let tokens = contextTokens, tokens > 0 else { return nil }
             let window = (model?.contains("[1m]") == true || tokens > 200_000) ? 1_000_000 : 200_000
             return min(1, Double(tokens) / Double(window))
         }
-    }
-
-    struct Todo {
-        enum Status: String {
-            case pending, inProgress = "in_progress", completed
-        }
-
-        let id: String
-        var subject: String
-        var activeForm: String?
-        var status: Status
     }
 
     /// One of the multiple-choice questions Claude asks with AskUserQuestion.
@@ -156,8 +130,6 @@ final class ClaudeHub {
             session.project = (cwd as NSString).lastPathComponent
         }
         if let transcript = event["transcript_path"] as? String { session.transcript = transcript }
-        if let tty = event[Self.ttyKey] as? String { session.tty = tty }
-        trackTasks(event, in: &session)
 
         switch name {
         case "SessionStart":
@@ -224,39 +196,6 @@ final class ClaudeHub {
         sessions[sessionID] = session
         onChange?()
         readTranscript(of: sessionID)
-    }
-
-    /// Follows both of Claude Code's to-do lists: TodoWrite, which sends the whole list each time,
-    /// and the newer tasks, which arrive one at a time.
-    private func trackTasks(_ event: [String: Any], in session: inout Session) {
-        let name = event["hook_event_name"] as? String
-        let input = event["tool_input"] as? [String: Any] ?? [:]
-        switch (name, event["tool_name"] as? String) {
-        case ("PostToolUse", "TodoWrite"):
-            let todos = input["todos"] as? [[String: Any]] ?? []
-            session.tasks = todos.enumerated().compactMap { index, todo in
-                guard let content = todo["content"] as? String else { return nil }
-                let status = Todo.Status(rawValue: todo["status"] as? String ?? "") ?? .pending
-                return Todo(id: String(index), subject: content, activeForm: todo["activeForm"] as? String, status: status)
-            }
-        case ("TaskCreated", _):
-            guard let id = event["task_id"] as? String, !session.tasks.contains(where: { $0.id == id }) else { break }
-            session.tasks.append(Todo(id: id, subject: event["task_subject"] as? String ?? "A task", activeForm: nil, status: .pending))
-        case ("TaskCompleted", _):
-            guard let id = event["task_id"] as? String, let index = session.tasks.firstIndex(where: { $0.id == id }) else { break }
-            session.tasks[index].status = .completed
-        case ("PostToolUse", "TaskUpdate"):
-            guard let id = (input["taskId"] as? String) ?? (input["taskId"] as? Int).map(String.init),
-                  let index = session.tasks.firstIndex(where: { $0.id == id }) else { break }
-            switch input["status"] as? String {
-            case "deleted"?: session.tasks.remove(at: index)
-            case let status?: session.tasks[index].status = Todo.Status(rawValue: status) ?? session.tasks[index].status
-            case nil: break
-            }
-            if session.tasks.indices.contains(index), let form = input["activeForm"] as? String { session.tasks[index].activeForm = form }
-        default:
-            break
-        }
     }
 
     private var reading: Set<String> = []

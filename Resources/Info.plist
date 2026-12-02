@@ -19,19 +19,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5.0</string>
+	<string>0.5.1</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Barkley types quick replies into the terminal tab where Claude Code runs, and shows what's playing in Music and Spotify.</string>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Barkley shows your next meeting on the Touch Bar, with a Join button.</string>
-	<key>NSCalendarsUsageDescription</key>
-	<string>Barkley shows your next meeting on the Touch Bar, with a Join button.</string>
+	<string>Barkley shows what's playing in Music and Spotify, with its artwork and controls.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>

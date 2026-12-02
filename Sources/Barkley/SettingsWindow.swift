@@ -37,10 +37,7 @@ private struct SettingsView: View {
     @AppStorage("barOrder") private var barOrder = ""
     @AppStorage("showEscape") private var showEscape = true
     @AppStorage("showApp") private var showApp = true
-    @AppStorage("showMeeting") private var showMeeting = false
     @AppStorage("showNowPlaying") private var showNowPlaying = true
-    @AppStorage("showFocus") private var showFocus = true
-    @AppStorage("showDoNotDisturb") private var showDoNotDisturb = true
     @AppStorage("showGit") private var showGit = true
     @AppStorage("showCI") private var showCI = true
     @AppStorage("showDocker") private var showDocker = true
@@ -71,9 +68,6 @@ private struct SettingsView: View {
     @AppStorage("birthday") private var birthday = ""
 
     // Claude Code
-    @AppStorage("answerPermissions") private var answerPermissions = true
-    @AppStorage("quickReplies") private var quickReplies = true
-    @AppStorage("showProgress") private var showProgress = true
     @AppStorage("showContext") private var showContext = true
     @AppStorage("showFailures") private var showFailures = true
 
@@ -81,8 +75,6 @@ private struct SettingsView: View {
     @AppStorage("appButtons") private var appButtons = true
     @AppStorage("appButtonsInline") private var appButtonsInline = false
     @AppStorage("suggestions") private var suggestions = true
-    @AppStorage("appleSuggestions") private var appleSuggestions = true
-    @AppStorage("focusMinutes") private var focusMinutes = 25
     @AppStorage("sounds") private var sounds = true
     @State private var soundNames = Sounds.available()
     @AppStorage("soundVolume") private var soundVolume = 0.4
@@ -270,9 +262,6 @@ private struct SettingsView: View {
                         claudeConnected = actions.isClaudeConnected()
                     }
                 }
-                Toggle("Answer permission prompts and questions on the Touch Bar", isOn: $answerPermissions)
-                Toggle("Continue, Yes and Stop buttons for Claude in Terminal or iTerm2 (asks for Automation)", isOn: $quickReplies)
-                Toggle("Show its to-do list as progress (3/7)", isOn: $showProgress)
                 Toggle("Show how full its context is", isOn: $showContext)
                 Toggle("Look worried when a command fails", isOn: $showFailures)
             }
@@ -295,16 +284,6 @@ private struct SettingsView: View {
                     .foregroundColor(.secondary)
             ) {
                 Toggle("Word suggestions while you type (asks for Input Monitoring)", isOn: $suggestions)
-                Toggle("In Apple's apps, step aside for Apple's own suggestions", isOn: $appleSuggestions)
-                    .disabled(!suggestions)
-            }
-
-            Section(header: Text("Focus timer")) {
-                Picker("Length", selection: $focusMinutes) {
-                    ForEach([15, 25, 50], id: \.self) { Text("\($0) min").tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .disabled(!showFocus)
             }
 
             Section(
@@ -419,11 +398,8 @@ private struct SettingsView: View {
         switch item {
         case .escape: return $showEscape
         case .barkley, .gap: return nil
-        case .meeting: return $showMeeting
         case .app: return $showApp
         case .music: return $showNowPlaying
-        case .focus: return $showFocus
-        case .doNotDisturb: return $showDoNotDisturb
         case .git: return $showGit
         case .checks: return $showCI
         case .docker: return $showDocker

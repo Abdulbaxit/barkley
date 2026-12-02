@@ -1,7 +1,7 @@
 import AppKit
 
-/// Barkley's bar, left to right: Esc, Barkley and Claude Code, your next meeting, the app you're
-/// using with a few buttons for it, then the focus timer, CI, Docker, local servers, CPU,
+/// Barkley's bar, left to right: Esc, Barkley and Claude Code, the app you're
+/// using with a few buttons for it, then CI, Docker, local servers, CPU,
 /// battery and the time. When space runs out the least useful go first (see `priority`).
 final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBarItemDelegate {
     struct Options: Equatable {
@@ -10,20 +10,15 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         var cpu = true
         var battery = true
         var clock = true
-        var focus = true
         var docker = true
         var servers = true
         var ci = true
-        var meeting = false
         /// Show the app's buttons on the bar itself, rather than behind its icon.
         var appButtonsInline = false
         var git = true
         var music = true
         var clipboard = true
         var emoji = true
-        var doNotDisturb = true
-        /// Continue, Yes and Stop buttons for Claude Code in Terminal or iTerm2.
-        var quickReplies = true
         var escape = true
         var app = true
         /// The order of the bar, from Settings.
@@ -33,7 +28,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         var timeOfDay = true
         var touch = true
         // What he shows about Claude Code.
-        var progress = true
         var context = true
         var failures = true
         /// No swaying or breathing on battery or in Low Power Mode.
@@ -43,9 +37,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     static let trayID = id("tray")
     private static let escapeID = id("escape")
     private static let companionID = id("companion")
-    private static let meetingID = id("meeting")
     private static let appID = id("app")
-    private static let focusID = id("focus")
     private static let ciID = id("ci")
     private static let dockerID = id("docker")
     private static let serversID = id("servers")
@@ -57,7 +49,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private static let musicID = id("music")
     private static let clipboardID = id("clipboard")
     private static let emojiID = id("emoji")
-    private static let doNotDisturbID = id("dnd")
 
     private static func id(_ name: String) -> NSTouchBarItem.Identifier {
         NSTouchBarItem.Identifier("io.github.abdulbaxit.barkley." + name)
@@ -72,9 +63,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     }
     var onDecision: ((ClaudeHub.Decision) -> Void)?
     var onOpenSession: (() -> Void)?
-    var onFocusTap: (() -> Void)?
     var onDockerToggle: ((DockerMonitor.Container) -> Void)?
-    var onQuickReply: ((QuickReply.Message) -> Void)?
     /// Asks for `render` again, e.g. once he's back from a stroll and the status can show.
     var onNeedsRender: (() -> Void)?
     private(set) var isShown = false
@@ -84,7 +73,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     let nowPlaying = NowPlayingWidget()
     let clipboard = ClipboardWidget()
     let emoji = EmojiWidget()
-    let doNotDisturb = DoNotDisturbWidget()
     let levels = LevelControls()
 
     /// What he's wearing right now (see `Wardrobe`).
@@ -112,15 +100,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     /// The options of a question Claude is asking.
     private let optionsRow = NSStackView()
     private var questionKey: String?
-    private let repliesRow = NSStackView()
-    private lazy var continueReply = button("Continue", color: nil, action: #selector(continueTapped))
-    private lazy var yesReply = button("Yes", color: nil, action: #selector(yesTapped))
-    private lazy var stopReply: NSButton = {
-        let button = self.button("Stop", color: NSColor.systemRed.withAlphaComponent(0.6), action: #selector(stopTapped))
-        setSymbol("stop.fill", on: button, description: "Stop Claude (Esc)")
-        return button
-    }()
-    private var showsReplies = false
     private let badge = NSTextField(labelWithString: "")
     private let hostButton = NSButton()
     private let status = NSTextField(labelWithString: "")
@@ -154,12 +133,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private let appCaption = NSTextField(labelWithString: "")
 
     // Widgets
-    private let meetingLabel = NSTextField(labelWithString: "")
-    private lazy var joinButton = button("Join", color: .systemBlue, action: #selector(joinTapped))
-    private var meeting: MeetingMonitor.Meeting?
-    private let focusButton = ProgressButton()
-    private lazy var focusWidth = focusButton.widthAnchor.constraint(equalToConstant: 50)
-    private var focusRunning = false
     private let ciButton = NSButton()
     private var pullRequest: CIMonitor.PullRequest?
     private let dockerButton = NSButton()
@@ -418,13 +391,10 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         switch item {
         case .escape: return options.escape ? Self.escapeID : nil
         case .barkley: return Self.companionID
-        // While he strolls, the meeting and the app step aside to give him room.
-        case .meeting: return options.meeting && meetingLabelText() != nil && !walking ? Self.meetingID : nil
+        // While he strolls, the app steps aside to give him room.
         case .app: return options.app && !walking ? Self.appID : nil
         case .gap: return .flexibleSpace
         case .music: return options.music && nowPlaying.track != nil ? Self.musicID : nil
-        case .focus: return options.focus ? Self.focusID : nil
-        case .doNotDisturb: return options.doNotDisturb ? Self.doNotDisturbID : nil
         case .git: return options.git && git.status != nil ? Self.gitID : nil
         case .checks: return options.ci && pullRequest != nil ? Self.ciID : nil
         case .docker: return options.docker && docker != .unknown && docker != .containers([]) ? Self.dockerID : nil
@@ -446,13 +416,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         let phase = session?.phase
         showQuestion(question, of: request)
 
-        // Quick replies, when Claude runs in a terminal tab Barkley can type into.
-        let canReply = options.quickReplies && !asking && phase != nil && phase != .needsYou
-            && QuickReply.isPossible(host: session?.host, tty: session?.tty)
-        continueReply.isHidden = !(canReply && (phase == .done || phase == .ready))
-        yesReply.isHidden = continueReply.isHidden
-        stopReply.isHidden = !(canReply && (phase == .thinking || phase == .working))
-        showsReplies = canReply
         updateLayout()
 
         let permission = asking && question == nil
@@ -479,9 +442,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
                 let justFailed = session.failedAt.map { Date().timeIntervalSince($0) < 5 } ?? false
                 if justFailed, options.failures, session.detail.hasPrefix("Failed") {
                     detail = session.detail
-                } else if options.progress, let progress = session.progress {
-                    // Claude's to-do list: "3/7 · Writing the tests".
-                    detail = "\(progress.done)/\(progress.total) · " + (progress.current ?? detail)
                 }
             case .needsYou:
                 title = "Needs you"
@@ -491,9 +451,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
                 title = "Done" + (session.turnTook.map { " in " + $0 } ?? "")
                 color = .systemGreen
                 detail = session.said ?? session.project
-                if options.progress, let progress = session.progress, progress.done < progress.total {
-                    detail = "\(progress.done)/\(progress.total) done · " + detail
-                }
             case .ready:
                 title = "Ready"
                 color = .labelColor
@@ -556,7 +513,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         badge.stringValue = badgeText
         badge.isHidden = badgeText.isEmpty || walking
         // Only when something beside the status changed; its own words don't change its room.
-        let roomKey = "\(touchBar.defaultItemIdentifiers.count)|\(badge.isHidden)|\(gauge.isHidden)|\(hostButton.isHidden)|\(status.isHidden)|\(showsReplies)|\(questionKey ?? "")|\(asking)"
+        let roomKey = "\(touchBar.defaultItemIdentifiers.count)|\(badge.isHidden)|\(gauge.isHidden)|\(hostButton.isHidden)|\(status.isHidden)|\(questionKey ?? "")|\(asking)"
         if roomKey != lastRoomKey {
             lastRoomKey = roomKey
             fitStatusSoon()
@@ -1154,33 +1111,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
 
     // MARK: Widgets
 
-    func showFocus(_ timer: FocusTimer) {
-        switch timer.state {
-        case .idle:
-            focusButton.title = ""
-            setSymbol("timer", on: focusButton, description: "Start a focus timer", compact: false)
-            focusButton.progress = 0
-            focusWidth.constant = 50
-        case .running, .paused, .finished:
-            focusButton.image = nil
-            focusButton.title = timer.label
-            focusButton.progress = timer.progress
-            focusButton.fillColor = {
-                switch timer.state {
-                case .paused: return .systemGray
-                case .finished: return .systemGreen
-                default: return .systemOrange
-                }
-            }()
-            focusWidth.constant = 96
-        }
-        let running = timer.state != .idle
-        if running != focusRunning {
-            focusRunning = running
-            touchBar.item(forIdentifier: Self.focusID)?.visibilityPriority = Self.priority(running ? -100 : -600)
-        }
-    }
-
     func showDocker(_ state: DockerMonitor.State) {
         docker = state
         switch state {
@@ -1224,26 +1154,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
             ciButton.contentTintColor = color
         }
         updateLayout()
-    }
-
-    func showMeeting(_ meeting: MeetingMonitor.Meeting?) {
-        self.meeting = meeting
-        if let text = meetingLabelText() {
-            meetingLabel.stringValue = text
-            let startsSoon = meeting.map { $0.start.timeIntervalSinceNow <= 10 * 60 } ?? false
-            joinButton.isHidden = !(startsSoon && meeting?.link != nil)
-        }
-        updateLayout()
-    }
-
-    /// "Standup · in 12 min", or nil when the next meeting is more than an hour away.
-    private func meetingLabelText() -> String? {
-        guard let meeting else { return nil }
-        let seconds = meeting.start.timeIntervalSinceNow
-        guard seconds <= 3600 else { return nil }
-        let title = meeting.title.count > 18 ? String(meeting.title.prefix(17)) + "…" : meeting.title
-        let when = seconds <= 0 ? "now" : "in \(Int((seconds / 60).rounded(.up))) min"
-        return "\(title) · \(when)"
     }
 
     private func openDetail(_ kind: DetailKind) {
@@ -1359,15 +1269,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     @objc private func optionTapped(_ sender: NSButton) { decide(.pick(sender.tag)) }
     @objc private func donePickingTapped() { decide(.donePicking) }
 
-    @objc private func continueTapped() { reply(.text("continue")) }
-    @objc private func yesTapped() { reply(.text("yes")) }
-    @objc private func stopTapped() { reply(.escape) }
-
-    private func reply(_ message: QuickReply.Message) {
-        Haptics.shared.tap()
-        onQuickReply?(message)
-    }
-
     @objc private func hostTapped() {
         Haptics.shared.tap()
         onOpenSession?()
@@ -1394,19 +1295,9 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         perform(appActions[sender.tag].shortcut)
     }
 
-    @objc private func focusTapped() {
-        Haptics.shared.tap()
-        onFocusTap?()
-    }
-
     @objc private func ciTapped() {
         Haptics.shared.tap()
         if let url = pullRequest?.url { NSWorkspace.shared.open(url) }
-    }
-
-    @objc private func joinTapped() {
-        Haptics.shared.tap()
-        if let link = meeting?.link { NSWorkspace.shared.open(link) }
     }
 
     @objc private func dockerTapped() {
@@ -1468,7 +1359,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
             item.view = NSButton(title: "esc", target: self, action: #selector(escapeTapped))
             item.visibilityPriority = .high
         case Self.companionID:
-            item.view = row([lane, badge, hostButton, gauge, status, optionsRow, allow, always, deny, inClaude, repliesRow], spacing: 8)
+            item.view = row([lane, badge, hostButton, gauge, status, optionsRow, allow, always, deny, inClaude], spacing: 8)
             item.visibilityPriority = .high
         case Self.musicID:
             item.view = nowPlaying.button
@@ -1476,24 +1367,15 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         case Self.gitID:
             item.view = git.button
             item.visibilityPriority = Self.priority(-1100)
-        case Self.doNotDisturbID:
-            item.view = doNotDisturb.button
-            item.visibilityPriority = Self.priority(-1500)
         case Self.clipboardID:
             item.view = clipboard.button
             item.visibilityPriority = Self.priority(-1700)
         case Self.emojiID:
             item.view = emoji.button
             item.visibilityPriority = Self.priority(-1900)
-        case Self.meetingID:
-            item.view = row([meetingLabel, joinButton], spacing: 8)
-            item.visibilityPriority = Self.priority(200)
         case Self.appID:
             item.view = appRow
             item.visibilityPriority = .low
-        case Self.focusID:
-            item.view = focusButton
-            item.visibilityPriority = Self.priority(focusRunning ? -100 : -600)
         case Self.ciID:
             item.view = ciButton
             item.visibilityPriority = Self.priority(-1200)
@@ -1545,14 +1427,11 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         ])
 
         gauge.isHidden = true
-        for stack in [optionsRow, repliesRow] {
-            stack.orientation = .horizontal
-            stack.alignment = .centerY
-            stack.spacing = 6
-            stack.detachesHiddenViews = true
-        }
+        optionsRow.orientation = .horizontal
+        optionsRow.alignment = .centerY
+        optionsRow.spacing = 6
+        optionsRow.detachesHiddenViews = true
         optionsRow.isHidden = true
-        [continueReply, yesReply, stopReply].forEach(repliesRow.addArrangedSubview)
 
         nowPlaying.present = { [weak self] views in self?.presentWidgetDetail(views) }
         clipboard.present = { [weak self] views in self?.presentWidgetDetail(views) }
@@ -1603,16 +1482,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         suggestionsItem.allowsCollapsing = false
         suggestionsItem.allowsTextInputContextCandidates = false
 
-        meetingLabel.lineBreakMode = .byTruncatingTail
-        meetingLabel.textColor = .systemBlue
-
-        focusButton.isBordered = false
-        focusButton.target = self
-        focusButton.action = #selector(focusTapped)
-        focusButton.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
-        focusButton.translatesAutoresizingMaskIntoConstraints = false
-        focusWidth.isActive = true
-        focusButton.heightAnchor.constraint(equalToConstant: 30).isActive = true
 
         for (button, symbol, action) in [
             (ciButton, "arrow.triangle.pull", #selector(ciTapped)),

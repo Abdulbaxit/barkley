@@ -4,11 +4,11 @@
 
 Barkley shows what Claude Code is doing, lets you answer its permission prompts and questions from the Touch Bar, and gives every tap a haptic click. His screen face shows how things are going: blue when calm, orange while Claude works, yellow when a command fails, red when you're needed and green when it's done. He also hops, wobbles, follows your finger and dresses up for the holidays.
 
-![Barkley on the Touch Bar: Claude works through a to-do list, a build fails, Barkley asks to allow git push, asks which outfit to wear, then celebrates](docs/demo.gif)
+![Barkley on the Touch Bar: Claude works, a build fails, Barkley asks to allow git push, asks which outfit to wear, then celebrates](docs/demo.gif)
 
 | | |
 |---|---|
-| ![Working through a to-do list: 0/3 · Drawing the robot](docs/working.png) | ![A command failed: Barkley looks worried](docs/failed.png) |
+| ![Claude Code working, with what it's doing](docs/working.png) | ![A command failed: Barkley looks worried](docs/failed.png) |
 | ![Asking whether Claude Code may run git push, with Allow, Always, Deny and answer-in-Claude buttons](docs/needs-you.png) | ![A question from Claude, with its options as buttons](docs/question.png) |
 
 ## Install
@@ -30,7 +30,7 @@ scripts/build.sh
 open build/Barkley.app
 ```
 
-Barkley lives in the menu bar (look for the little robot). Choose **Play demo** to watch a made-up Claude Code session without connecting anything.
+Barkley lives in the menu bar (look for the little robot).
 
 What's new in each version is in the [changelog](CHANGELOG.md).
 
@@ -39,12 +39,10 @@ What's new in each version is in the [changelog](CHANGELOG.md).
 ### With Claude Code
 
 - **Live status for every session**, in the style of Claude Code's own line: a spinner word with a running timer ("Puttering… 12s"), then what Claude is doing ("Editing page.tsx", "Running npm test") or the latest line it wrote, "Needs you", and "Done in 1m 12s" with its last line. Claude Code chooses its own spinner word on screen and doesn't share it, so Barkley picks his own from a list of his own words. It shows the icon of the app the session runs in (Claude, Cursor, VS Code, Terminal…); tap it to bring that app to the front.
-- **Its to-do list as progress:** "3/7 · Writing the tests".
 - **How full its context is**, as a small ring: green, yellow past half, red past 80%, when it's time for `/compact` or a fresh session.
 - **Permission prompts on the Touch Bar:** Allow, Always, Deny, or ↩︎ to answer in Claude Code instead. If you don't answer within about two minutes, Claude Code asks you the usual way.
 - **Claude's questions on the Touch Bar:** when Claude asks a multiple-choice question, its options become buttons. For questions where you can pick several, tick them and tap Done.
 - **A worried face** when one of Claude's commands fails, so you notice without reading the log.
-- **Quick replies** when Claude Code runs in Terminal or iTerm2: Continue and Yes when it's waiting for you, Stop (Esc) while it works. Barkley types into the exact tab Claude runs in, and only while Claude is the program in front there. Inside an editor's Claude panel there's no tab to type into, so use the Esc key on the bar instead.
 
 ### Barkley himself
 
@@ -58,13 +56,13 @@ What's new in each version is in the [changelog](CHANGELOG.md).
   - **Colours:** five body colours and five eye colours.
   - **Any emoji as a sticker,** by his ear, on his head, pinned on or in his hand.
 
-  Save looks by name, switch them from the menu bar's **Outfit** menu, or let him surprise you with a new one every day.
+  Save looks by name and switch between them, or let him surprise you with a new one every day.
 - **Outfits for the day,** each of which you can turn off:
   - **Holidays:** a Santa hat in December, a prayer cap for Eid al-Fitr and Eid al-Adha (from the Islamic calendar), a crescent moon in Ramadan, a green scarf and 🇵🇰 on 14 August, party hats for New Year and birthdays, a pumpkin at Halloween, heart glasses on Valentine's Day and sunglasses on Friday afternoons.
   - **The app you're in:** a backwards cap and round glasses for coding (Cursor, VS Code, terminals), a beanie for browsing, popcorn on YouTube, headphones on YouTube Music or Spotify, a speech bubble in Slack or WhatsApp, a tie and headset in Zoom, glasses and a pencil in Notes, and a whale in Docker.
   - **What Claude is doing:** headphones while it works, a coffee while it rests, confetti when it's done.
   - **What's happening:** headphones while music plays, a hard hat while Claude builds or tests, a detective hat while it searches, a chef's hat when he's "Cooking", and a sleep cap late at night.
-  - In Settings each app type and moment can use Barkley's pick, nothing, your look or one of your saved looks. **Follow the app** and **What Claude is doing** each have their own switch, and Follow the app is also in the menu bar's **Outfit** menu. Your look comes back afterwards.
+  - In Settings each app type and moment can use Barkley's pick, nothing, your look or one of your saved looks. **Follow the app** and **What Claude is doing** each have their own switch. Your look comes back afterwards.
 - **Time of day:** heavy eyelids and yawns late at night, and a stretch and a coffee when you're back in the morning.
 - **Haptic feedback.** The Touch Bar has no motor of its own, so Barkley clicks the trackpad's Taptic Engine: a click on every tap, two firm clicks when Claude needs you, a softer one when it finishes. Light, medium, strong or max, or off.
 - **Sounds:** a short sound on every tap, and optionally when Claude needs you or finishes. Barkley has 18 interface sounds of his own (tap, click, soft pop, droplet, wood, glass, chime, swoosh…), made in the app rather than recorded, or pick from macOS's sound effects or add your own. They play as you pick them; set the volume, or turn them off.
@@ -84,9 +82,6 @@ They appear when there's something to show, and the least useful step aside when
 - **Local servers** you're running (Node, Python, Postgres…): tap for the list; web servers open in the browser, databases copy their address.
 - **Clipboard history:** the last dozen things you copied; tap one to paste it.
 - **Emoji:** a scrolling row, with the ones you use most first. Tap to type.
-- **Do Not Disturb**, through a Shortcut you make once (see below).
-- **Focus timer:** tap ⏱ for a 15, 25 or 50-minute session; the button fills as time passes, and the trackpad taps you when it's over.
-- **Your next meeting**, from macOS Calendar, with a Join button for Zoom, Meet, Teams and Webex links. Off until you turn it on, because it asks for Calendar access.
 
 ### Everyday bits
 
@@ -116,19 +111,15 @@ They appear when there's something to show, and the least useful step aside when
 
 ## Connect Claude Code
 
-Choose **Connect Claude Code…** in Barkley's menu. It writes a small hook script to `~/Library/Application Support/Barkley/` and adds it to `~/.claude/settings.json`, saving a backup of that file first. Start a new Claude Code session and Barkley follows along. **Disconnect Claude Code** removes the hooks again.
+Choose **Connect Claude Code…** in Barkley's menu. It writes a small hook script to `~/Library/Application Support/Barkley/` and adds it to `~/.claude/settings.json`, saving a backup of that file first. Start a new Claude Code session and Barkley follows along. **Settings → Claude Code → Disconnect** removes the hooks again.
 
-If you connected an older Barkley, choose **Update Claude Code Connection…** once, so new sessions also report failed commands and to-do lists.
+If you connected an older Barkley, choose **Update Claude Code Connection…** once, so new sessions also report failed commands and always offer their prompts on the Touch Bar.
 
 How it works:
 
 - Status events (prompt sent, tool used, failed, finished, …) run as background hooks, so they never slow Claude Code down.
-- Permission prompts and questions go through a `PermissionRequest` hook that waits for your answer on the Touch Bar. Turn off **Answer permission prompts and questions on the Touch Bar** to only show the status.
+- Permission prompts and questions go through a `PermissionRequest` hook that waits up to two minutes for your answer on the Touch Bar; tap ↩︎ to answer in Claude Code instead.
 - The hook posts to a server on `127.0.0.1` with a random token that only your user account can read. If Barkley isn't running, the hook exits quietly and Claude Code carries on as normal.
-
-## Do Not Disturb
-
-macOS doesn't let apps switch Focus modes themselves, so the moon button runs a Shortcut. Make it once: in Shortcuts, create a shortcut named **Barkley Do Not Disturb** with a single **Set Focus** action set to **Do Not Disturb** and **Toggle**. macOS doesn't let apps read whether Focus is on either, so the moon follows your taps on it.
 
 ## Permissions
 
@@ -136,8 +127,7 @@ macOS asks for each of these the first time it's needed:
 
 - **Accessibility**, for Esc, the app buttons, pasting from clipboard history, typing emoji and the media, brightness and volume keys. Builds signed differently count as a new app, so macOS asks again after rebuilding; run `scripts/make-dev-cert.sh` once and `scripts/build.sh` signs with a local certificate that keeps the permission.
 - **Input Monitoring**, for word suggestions: Barkley follows only the word you're typing, keeps it in memory, and never saves or sends it. Turn suggestions off and the permission isn't used.
-- **Automation**, for quick replies (Terminal or iTerm2) and now playing (Music or Spotify).
-- **Calendar**, only if you turn on the next-meeting widget.
+- **Automation**, for now playing (Music or Spotify).
 
 ## Privacy
 
@@ -149,7 +139,7 @@ Showing a bar in every app uses private DFRFoundation and AppKit calls, and the 
 
 ## Uninstall
 
-Choose **Disconnect Claude Code** in Barkley's menu first, so its hooks come out of `~/.claude/settings.json`, then quit Barkley and move it to the Bin. Its files are in `~/Library/Application Support/Barkley`.
+Choose **Disconnect** in Barkley's Settings → Claude Code first, so its hooks come out of `~/.claude/settings.json`, then quit Barkley and move it to the Bin. Its files are in `~/Library/Application Support/Barkley`.
 
 ## Development
 

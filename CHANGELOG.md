@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+**Simpler**
+- Removed quick replies (Continue, Yes and Stop for Claude in Terminal or iTerm2), the Do Not Disturb button and the next-meeting widget, along with the Automation and Calendar permissions they needed.
+- Removed Claude's to-do progress from the status.
+- Removed the focus timer.
+- A shorter menu bar menu: haptics, disconnecting Claude Code and the wardrobe are in Settings, and the demo is gone from the menu.
+- Answering permission prompts and questions on the Touch Bar is always on, and Barkley always steps aside for Apple's own suggestions in Apple's apps; neither needs a switch any more.
+
 ## 0.5.0
 
 **A wardrobe for Barkley**

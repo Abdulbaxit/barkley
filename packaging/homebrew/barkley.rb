@@ -2,8 +2,8 @@
 # as Casks/barkley.rb, so people can run: brew install --cask abdulbaxit/barkley/barkley
 # For each release, set the version and the sha256 that scripts/release.sh prints.
 cask "barkley" do
-  version "0.5.0"
-  sha256 "5f9235243dd42bdd1fc620486908bcf8022182ad32eb255ecaaf338e43974956"
+  version "0.5.1"
+  sha256 "1129a5472450a4718a25a517890157a8f390a5627de0f4577908b26553710630"
 
   url "https://github.com/Abdulbaxit/barkley/releases/download/v#{version}/Barkley-#{version}.zip"
   name "Barkley"
@@ -25,7 +25,7 @@ cask "barkley" do
     Barkley isn't notarized. If macOS says it can't be opened, open
     System Settings → Privacy & Security and choose Open Anyway.
 
-    Before uninstalling, choose "Disconnect Claude Code" in Barkley's menu, so its
-    hooks are taken out of ~/.claude/settings.json.
+    Before uninstalling, choose Disconnect in Barkley's Settings > Claude Code, so
+    its hooks are taken out of ~/.claude/settings.json.
   EOS
 end

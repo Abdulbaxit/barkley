@@ -8,12 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let hub = ClaudeHub()
     private let server = HookServer()
     private let pet = Pet()
-    private let focus = FocusTimer()
     private let docker = DockerMonitor()
     private let servers = ServersMonitor()
     private let ci = CIMonitor()
-    private let meetings = MeetingMonitor()
-    private var askingForCalendar = false
     private let typing = TypingWatcher()
     private var suggestions: [Suggestions.Suggestion] = []
     private var typingEnds: DispatchWorkItem?
@@ -50,12 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         wearingNow: { [weak self] in self?.wearingNow ?? "" }
     ))
     private var statusItem: NSStatusItem!
-    private var answerPermissions = true
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Settings.register()
         ClaudeSetup.refreshScript()
-        answerPermissions = Settings.answerPermissions
         applySettings()
         NotificationCenter.default.addObserver(
             self, selector: #selector(settingsChanged), name: UserDefaults.didChangeNotification, object: nil)
@@ -72,11 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         bar.onDecision = { [weak self] decision in self?.hub.decide(decision) }
         bar.onOpenSession = { [weak self] in self?.openSession() }
-        bar.onFocusTap = { [weak self] in self?.focus.toggle() }
         bar.onDockerToggle = { [weak self] container in self?.docker.toggle(container) }
-        bar.onQuickReply = { [weak self] message in self?.quickReply(message) }
         bar.onNeedsRender = { [weak self] in self?.render() }
-        bar.doNotDisturb.onMissingShortcut = { [weak self] in self?.explainDoNotDisturb() }
         setUpWidgets()
         setUpSuggestions()
         watchTheScreen()
@@ -91,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.hub.receive(event, host: host)
         }
         server.onPermission = { [weak self] event, host, reply in
-            guard let self, Settings.answerPermissions, !self.showcase else {
+            guard let self, !self.showcase else {
                 reply(nil)
                 return {}
             }
@@ -134,15 +126,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         pet.start()
 
-        focus.onChange = { [weak self] in
-            guard let self else { return }
-            self.bar.showFocus(self.focus)
-        }
-        focus.onFinished = { [weak self] in
-            Haptics.shared.alert()
-            self?.pet.react(.celebrate, for: 6)
-        }
-        bar.showFocus(focus)
 
         docker.onChange = { [weak self] in
             guard let self else { return }
@@ -166,15 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         ci.directory = Settings.lastProjectDirectory
-        meetings.onChange = { [weak self] in
-            guard let self else { return }
-            self.bar.showMeeting(self.meetings.next)
-        }
-        meetings.onStartingSoon = { Haptics.shared.alert() }
     }
 
     private func applyWidgetSettings() {
-        focus.minutes = Settings.focusMinutes
         // While nobody can see the bar, the widgets that run commands every few seconds rest.
         if Settings.showGit, !isQuiet { bar.git.start() } else { bar.git.stop() }
         if Settings.showNowPlaying, !isQuiet { bar.nowPlaying.start() } else { bar.nowPlaying.stop() }
@@ -182,22 +159,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateDocker()
         if Settings.showServers, !isQuiet { servers.start() } else { servers.stop() }
         if Settings.showCI && ci.isInstalled { ci.start() } else { ci.stop() }
-
-        guard Settings.showMeeting else { return meetings.stop() }
-        if MeetingMonitor.isAuthorized {
-            meetings.start()
-        } else if !askingForCalendar {
-            askingForCalendar = true
-            NSApp.activate(ignoringOtherApps: true)
-            meetings.requestAccess { [weak self] granted in
-                self?.askingForCalendar = false
-                if granted {
-                    self?.meetings.start()
-                } else {
-                    Settings.showMeeting = false
-                }
-            }
-        }
     }
 
     // MARK: Settings
@@ -226,25 +187,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             cpu: Settings.showCPU,
             battery: Settings.showBattery,
             clock: Settings.showClock,
-            focus: Settings.showFocus,
             docker: Settings.showDocker,
             servers: Settings.showServers,
             ci: Settings.showCI,
-            meeting: Settings.showMeeting,
             appButtonsInline: Settings.appButtonsInline,
             git: Settings.showGit,
             music: Settings.showNowPlaying,
             clipboard: Settings.showClipboard,
             emoji: Settings.showEmoji,
-            doNotDisturb: Settings.showDoNotDisturb,
-            quickReplies: Settings.quickReplies,
             escape: Settings.showEscape,
             app: Settings.showApp,
             order: Settings.barOrder,
             walks: Settings.robotWalks && Settings.robotMoves,
             timeOfDay: Settings.timeOfDay,
             touch: Settings.robotTouch,
-            progress: Settings.showProgress,
             context: Settings.showContext,
             failures: Settings.showFailures,
             calmOnBattery: Settings.calmOnBattery
@@ -255,17 +211,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             typing.stop()
             stopTyping()
-        }
-        // The PermissionRequest hook is only installed while answering on the Touch Bar is on.
-        if Settings.answerPermissions != answerPermissions {
-            answerPermissions = Settings.answerPermissions
-            if ClaudeSetup.isInstalled {
-                do {
-                    try ClaudeSetup.install(answerPermissions: answerPermissions)
-                } catch {
-                    alert("Couldn't update Claude Code's settings", error.localizedDescription)
-                }
-            }
         }
     }
 
@@ -332,7 +277,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
         guard Settings.suggestions, !Self.noSuggestionApps.contains(app), hub.currentRequest == nil else { return }
         keepTyping()
-        if Settings.appleSuggestions, Self.appleSuggestionApps.contains(app) {
+        // Apple's own apps have Apple's suggestions on their Touch Bar, so Barkley steps aside.
+        if Self.appleSuggestionApps.contains(app) {
             if bar.isShown, !steppedAside {
                 steppedAside = true
                 bar.hide()
@@ -497,31 +443,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// What he's wearing on top of your look, and why, for the Wardrobe in Settings.
     private var wearingNow = ""
 
-    /// Types a quick reply into the terminal tab the shown session runs in.
-    private func quickReply(_ message: QuickReply.Message) {
-        guard let session = hub.headline, let host = session.host, let tty = session.tty else { return }
-        QuickReply.send(message, host: host, tty: tty) { sent in
-            if !sent { Haptics.shared.alert() }
-        }
-    }
-
-    private func explainDoNotDisturb() {
-        let explain = NSAlert()
-        explain.messageText = "Make a Shortcut for Do Not Disturb"
-        explain.informativeText = """
-        macOS doesn't let apps switch Focus modes themselves, so Barkley runs a Shortcut for it.
-
-        In Shortcuts, make a new shortcut named "\(DoNotDisturbWidget.shortcutName)" with one action: \
-        Set Focus → Do Not Disturb → Toggle. Then tap the moon again.
-        """
-        explain.addButton(withTitle: "Open Shortcuts")
-        explain.addButton(withTitle: "Later")
-        NSApp.activate(ignoringOtherApps: true)
-        if explain.runModal() == .alertFirstButtonReturn, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
     /// Brings forward the app the shown session runs in, e.g. the terminal or editor.
     private func openSession() {
         let session = hub.currentRequest.flatMap { hub.sessions[$0.sessionID] } ?? hub.headline
@@ -553,24 +474,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
         menu.addItem(item("Show on Touch Bar", #selector(toggleShown), on: bar.isShown))
-        menu.addItem(item("Haptic feedback", #selector(toggleHaptics), on: Settings.haptics))
-        if !Haptics.shared.isAvailable { menu.addItem(disabled("No trackpad haptics found")) }
         menu.addItem(.separator())
 
+        // Haptics, disconnecting Claude Code and the wardrobe live in Settings; the menu only
+        // offers what a new or updated connection needs.
         if ClaudeSetup.needsUpdate {
             menu.addItem(item("Update Claude Code Connection…", #selector(updateClaude)))
-        }
-        if ClaudeSetup.isInstalled {
-            menu.addItem(item("Disconnect Claude Code", #selector(disconnectClaude)))
-        } else {
+            menu.addItem(.separator())
+        } else if !ClaudeSetup.isInstalled {
             menu.addItem(item("Connect Claude Code…", #selector(connectClaude)))
+            menu.addItem(.separator())
         }
-        menu.addItem(item("Play demo", #selector(playDemo)))
-        menu.addItem(outfitMenu())
-        menu.addItem(.separator())
 
-        menu.addItem(item(focus.state == .idle ? "Start focus timer" : "Stop focus timer", #selector(toggleFocusTimer)))
-        menu.addItem(.separator())
 
         let settings = item("Settings…", #selector(showSettings))
         settings.keyEquivalent = ","
@@ -596,16 +511,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bar.isShown ? bar.hide() : bar.show()
     }
 
-    @objc private func toggleHaptics() {
-        Settings.haptics.toggle()
-        applySettings()
-        Haptics.shared.tap()
-    }
-
-    @objc private func toggleFocusTimer() {
-        focus.state == .idle ? focus.toggle() : focus.stop()
-    }
-
     @objc private func showSettings() {
         settingsWindow.show()
     }
@@ -617,8 +522,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Barkley will add hooks to ~/.claude/settings.json so Claude Code can tell it what it's doing. \
         A backup of the file is saved next to it first.
 
-        When "Answer permission prompts on the Touch Bar" is on, permission prompts wait for your \
-        answer on the Touch Bar for up to two minutes; tap ↩︎ to answer in Claude Code instead.
+        Permission prompts and Claude's questions wait for your answer on the Touch Bar for up to \
+        two minutes; tap ↩︎ to answer in Claude Code instead.
         """
         confirm.addButton(withTitle: "Connect")
         confirm.addButton(withTitle: "Cancel")
@@ -626,7 +531,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard confirm.runModal() == .alertFirstButtonReturn else { return }
 
         do {
-            let backup = try ClaudeSetup.install(answerPermissions: Settings.answerPermissions)
+            let backup = try ClaudeSetup.install()
             let saved = backup.map { "\n\nBackup: \($0.path)" } ?? ""
             alert("Claude Code is connected", "Start a new Claude Code session and Barkley will follow along.\(saved)")
         } catch {
@@ -637,7 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Adds the hooks a newer Barkley listens for, like failed commands and to-do lists.
     @objc private func updateClaude() {
         do {
-            let backup = try ClaudeSetup.install(answerPermissions: Settings.answerPermissions)
+            let backup = try ClaudeSetup.install()
             let saved = backup.map { "\n\nBackup: \($0.path)" } ?? ""
             alert("Claude Code connection updated", "New Claude Code sessions will tell Barkley about failed commands and to-do lists too.\(saved)")
         } catch {
@@ -653,35 +558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func outfitMenu() -> NSMenuItem {
-        let outfits = NSMenu()
-        outfits.addItem(item("Follow the app", #selector(toggleFollowApp), on: Settings.appOutfits))
-        outfits.addItem(.separator())
-        for (index, saved) in Settings.savedLooks.enumerated() {
-            let wear = item(saved.name, #selector(wearSavedLook(_:)), on: saved.look == Settings.look)
-            wear.tag = index
-            outfits.addItem(wear)
-        }
-        if !Settings.savedLooks.isEmpty { outfits.addItem(.separator()) }
-        outfits.addItem(item("Surprise me", #selector(surpriseLook)))
-        outfits.addItem(item("Plain", #selector(plainLook)))
-        outfits.addItem(.separator())
-        outfits.addItem(item("Wardrobe…", #selector(showSettings)))
-        let outfit = NSMenuItem(title: "Outfit", action: nil, keyEquivalent: "")
-        outfit.submenu = outfits
-        return outfit
-    }
-
-    @objc private func wearSavedLook(_ sender: NSMenuItem) {
-        let saved = Settings.savedLooks
-        guard saved.indices.contains(sender.tag) else { return }
-        Settings.look = saved[sender.tag].look
-    }
-
-    @objc private func surpriseLook() { Settings.look = .surprise() }
-    @objc private func toggleFollowApp() { Settings.appOutfits.toggle() }
-    @objc private func plainLook() { Settings.look = .plain }
-
+    /// For `--showcase`, which records the README's demo.
     @objc private func playDemo() {
         if !bar.isShown { bar.show() }
         demo.play()

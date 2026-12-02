@@ -13,7 +13,7 @@ enum ClaudeSetup {
     private static let command = "\"$HOME/Library/Application Support/Barkley/claude-hook.sh\""
     private static let statusEvents = [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-        "Notification", "Stop", "SubagentStop", "SessionEnd", "TaskCreated", "TaskCompleted",
+        "Notification", "Stop", "SubagentStop", "SessionEnd",
     ]
 
     static let script = """
@@ -25,10 +25,8 @@ enum ClaudeSetup {
     token=$(cat "$dir/token" 2>/dev/null) || exit 0
     wait=3
     [ "$1" = "permission" ] && wait=${BARKLEY_PERMISSION_WAIT:-115}
-    tty=$(ps -o tty= -p $$ 2>/dev/null | tr -d ' ')
     curl -s --max-time "$wait" -X POST "http://127.0.0.1:$port/hook" \\
       -H "X-Barkley-Token: $token" -H "X-Barkley-Host: ${__CFBundleIdentifier:-}" \\
-      -H "X-Barkley-TTY: $tty" \\
       -H "Content-Type: application/json" --data-binary @- 2>/dev/null
     exit 0
 
@@ -70,7 +68,8 @@ enum ClaudeSetup {
     /// Connected by an older Barkley that didn't listen for every event this one uses.
     static var needsUpdate: Bool {
         guard let settings = try? readSettings(), let hooks = settings["hooks"] as? [String: Any], isInstalled else { return false }
-        return statusEvents.contains { event in
+        // The permission hook used to be optional, so older connections may lack it.
+        return (statusEvents + ["PermissionRequest"]).contains { event in
             !((hooks[event] as? [[String: Any]])?.contains(where: isOurs) ?? false)
         }
     }
@@ -85,7 +84,7 @@ enum ClaudeSetup {
 
     /// Returns the backup of the previous settings.json, if there was one.
     @discardableResult
-    static func install(answerPermissions: Bool) throws -> URL? {
+    static func install() throws -> URL? {
         let files = FileManager.default
         try files.createDirectory(at: supportDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try Data(script.utf8).write(to: hookScript, options: .atomic)
@@ -99,10 +98,8 @@ enum ClaudeSetup {
             let handler: [String: Any] = ["type": "command", "command": command, "async": true]
             append(["hooks": [handler]], to: event, in: &hooks)
         }
-        if answerPermissions {
-            let handler: [String: Any] = ["type": "command", "command": command + " permission", "timeout": 120]
-            append(["matcher": "*", "hooks": [handler]], to: "PermissionRequest", in: &hooks)
-        }
+        let handler: [String: Any] = ["type": "command", "command": command + " permission", "timeout": 120]
+        append(["matcher": "*", "hooks": [handler]], to: "PermissionRequest", in: &hooks)
 
         settings["hooks"] = hooks
         try writeSettings(settings)

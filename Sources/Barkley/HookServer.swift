@@ -63,12 +63,8 @@ final class HookServer {
         guard let given = request.headers["x-barkley-token"], Self.matches(given, token) else {
             return respond(connection, status: "403 Forbidden")
         }
-        guard var event = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] else {
+        guard let event = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] else {
             return respond(connection, status: "400 Bad Request")
-        }
-        // The terminal Claude Code runs in, e.g. "ttys003", for quick replies.
-        if let tty = request.headers["x-barkley-tty"], tty.range(of: #"^ttys?[0-9]+$"#, options: .regularExpression) != nil {
-            event[ClaudeHub.ttyKey] = tty
         }
         let host = request.headers["x-barkley-host"].flatMap { $0.isEmpty ? nil : $0 }
 
