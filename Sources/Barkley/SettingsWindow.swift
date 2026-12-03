@@ -38,9 +38,6 @@ private struct SettingsView: View {
     @AppStorage("showEscape") private var showEscape = true
     @AppStorage("showApp") private var showApp = true
     @AppStorage("showNowPlaying") private var showNowPlaying = true
-    @AppStorage("showGit") private var showGit = true
-    @AppStorage("showCI") private var showCI = true
-    @AppStorage("showDocker") private var showDocker = true
     @AppStorage("showServers") private var showServers = true
     @AppStorage("showClipboard") private var showClipboard = true
     @AppStorage("showEmoji") private var showEmoji = true
@@ -400,9 +397,6 @@ private struct SettingsView: View {
         case .barkley, .gap: return nil
         case .app: return $showApp
         case .music: return $showNowPlaying
-        case .git: return $showGit
-        case .checks: return $showCI
-        case .docker: return $showDocker
         case .servers: return $showServers
         case .clipboard: return $showClipboard
         case .emoji: return $showEmoji

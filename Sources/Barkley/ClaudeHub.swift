@@ -22,8 +22,6 @@ final class ClaudeHub {
     struct Session {
         let id: String
         var project: String
-        /// The folder Claude Code is working in, for the CI widget.
-        var directory: String?
         var host: String?
         var phase: Phase
         var detail: String
@@ -126,7 +124,6 @@ final class ClaudeHub {
         var session = sessions[sessionID] ?? newSession(sessionID, event)
         if let host { session.host = host }
         if let cwd = event["cwd"] as? String {
-            session.directory = cwd
             session.project = (cwd as NSString).lastPathComponent
         }
         if let transcript = event["transcript_path"] as? String { session.transcript = transcript }
@@ -373,7 +370,7 @@ final class ClaudeHub {
     private func newSession(_ id: String, _ event: [String: Any]) -> Session {
         let project = (event["cwd"] as? String).map { ($0 as NSString).lastPathComponent } ?? "Claude Code"
         return Session(
-            id: id, project: project, directory: event["cwd"] as? String, host: nil,
+            id: id, project: project, host: nil,
             phase: .ready, detail: "Waiting for your prompt", updated: Date()
         )
     }

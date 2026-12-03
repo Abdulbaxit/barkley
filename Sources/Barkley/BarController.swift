@@ -1,8 +1,8 @@
 import AppKit
 
 /// Barkley's bar, left to right: Esc, Barkley and Claude Code, the app you're
-/// using with a few buttons for it, then CI, Docker, local servers, CPU,
-/// battery and the time. When space runs out the least useful go first (see `priority`).
+/// using with a few buttons for it, then local servers, CPU, battery and the
+/// time. When space runs out the least useful go first (see `priority`).
 final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBarItemDelegate {
     struct Options: Equatable {
         var coversControlStrip = false
@@ -10,12 +10,9 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         var cpu = true
         var battery = true
         var clock = true
-        var docker = true
         var servers = true
-        var ci = true
         /// Show the app's buttons on the bar itself, rather than behind its icon.
         var appButtonsInline = false
-        var git = true
         var music = true
         var clipboard = true
         var emoji = true
@@ -38,14 +35,11 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private static let escapeID = id("escape")
     private static let companionID = id("companion")
     private static let appID = id("app")
-    private static let ciID = id("ci")
-    private static let dockerID = id("docker")
     private static let serversID = id("servers")
     private static let cpuID = id("cpu")
     private static let batteryID = id("battery")
     private static let clockID = id("clock")
     private static let controlsID = id("controls")
-    private static let gitID = id("git")
     private static let musicID = id("music")
     private static let clipboardID = id("clipboard")
     private static let emojiID = id("emoji")
@@ -69,7 +63,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private(set) var isShown = false
 
     // Widgets that look after themselves; the app delegate starts and stops them.
-    let git = GitWidget()
     let nowPlaying = NowPlayingWidget()
     let clipboard = ClipboardWidget()
     let emoji = EmojiWidget()
@@ -133,9 +126,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private let appCaption = NSTextField(labelWithString: "")
 
     // Widgets
-    private let ciButton = NSButton()
-    private var pullRequest: CIMonitor.PullRequest?
-    private let dockerButton = NSButton()
+    /// Docker Desktop's containers, for its menu.
     private var docker: DockerMonitor.State = .unknown
     private let serversButton = NSButton()
     private var servers: [ServersMonitor.Server] = []
@@ -143,7 +134,7 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
     private var detailKind: DetailKind?
 
     private enum DetailKind {
-        case app, docker, servers, widget
+        case app, servers, widget
     }
 
     // Word suggestions while typing
@@ -395,9 +386,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         case .app: return options.app && !walking ? Self.appID : nil
         case .gap: return .flexibleSpace
         case .music: return options.music && nowPlaying.track != nil ? Self.musicID : nil
-        case .git: return options.git && git.status != nil ? Self.gitID : nil
-        case .checks: return options.ci && pullRequest != nil ? Self.ciID : nil
-        case .docker: return options.docker && docker != .unknown && docker != .containers([]) ? Self.dockerID : nil
         case .servers: return options.servers && !servers.isEmpty ? Self.serversID : nil
         case .clipboard: return options.clipboard ? Self.clipboardID : nil
         case .emoji: return options.emoji ? Self.emojiID : nil
@@ -1111,19 +1099,9 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
 
     // MARK: Widgets
 
+    /// Docker Desktop's containers, for its menu.
     func showDocker(_ state: DockerMonitor.State) {
         docker = state
-        switch state {
-        case .unknown:
-            break
-        case .daemonOff:
-            dockerButton.title = "off"
-        case let .containers(containers):
-            dockerButton.title = "\(containers.filter(\.isRunning).count)/\(containers.count)"
-        }
-        dockerButton.contentTintColor = state == .daemonOff ? .secondaryLabelColor : nil
-        updateLayout()
-        if detailKind == .docker { openDetail(.docker) }
         if frontApp?.bundleIdentifier == Self.dockerApp {
             rebuildAppRow()
             if detailKind == .app { openDetail(.app) }
@@ -1137,46 +1115,24 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         if detailKind == .servers { openDetail(.servers) }
     }
 
-    func showPullRequest(_ pullRequest: CIMonitor.PullRequest?) {
-        self.pullRequest = pullRequest
-        if let pullRequest {
-            ciButton.title = "#\(pullRequest.number)"
-            ciButton.toolTip = pullRequest.title
-            let (symbol, color): (String, NSColor?) = {
-                switch pullRequest.outcome {
-                case .passing?: return ("checkmark.circle.fill", .systemGreen)
-                case .failing?: return ("xmark.circle.fill", .systemRed)
-                case .running?: return ("clock.fill", .systemYellow)
-                case nil: return ("arrow.triangle.pull", nil)
-                }
-            }()
-            ciButton.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Checks")
-            ciButton.contentTintColor = color
-        }
-        updateLayout()
-    }
-
     private func openDetail(_ kind: DetailKind) {
         let back = NSButton(title: "Back", target: self, action: #selector(detailBackTapped))
         setSymbol("chevron.left", on: back, description: "Back")
         var views: [NSView] = [back]
         switch kind {
         case .app:
-            // Docker Desktop's menu is your containers, to start and stop.
             // A small icon beside the back button, so the app's buttons run to the bar's edge,
             // where a button cut off plainly means there's more to swipe to.
             let handBack = NSButton(title: "", target: self, action: #selector(handBackTapped))
             setSymbol("rectangle.on.rectangle", on: handBack, description: "Use \(appName)'s own Touch Bar")
             handBack.toolTip = "Use \(appName)'s own Touch Bar"
             views.append(handBack)
+            // Docker Desktop's menu is your containers, to start and stop.
             if appContext?.bundleID == Self.dockerApp, case let .containers(list) = docker, !list.isEmpty {
                 views.append(swipeRow(containerButtons(), maxWidth: menuRoom()))
             } else {
                 views.append(contentsOf: appMenuButtons())
             }
-        case .docker:
-            guard case .containers = docker else { return }
-            views += containerButtons()
         case .servers:
             for (index, server) in servers.prefix(8).enumerated() {
                 let button = NSButton(title: "\(server.port) \(server.name)", target: self, action: #selector(serverTapped(_:)))
@@ -1295,20 +1251,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         perform(appActions[sender.tag].shortcut)
     }
 
-    @objc private func ciTapped() {
-        Haptics.shared.tap()
-        if let url = pullRequest?.url { NSWorkspace.shared.open(url) }
-    }
-
-    @objc private func dockerTapped() {
-        Haptics.shared.tap()
-        if docker == .daemonOff {
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Docker.app"))
-        } else {
-            openDetail(.docker)
-        }
-    }
-
     @objc private func serversTapped() {
         Haptics.shared.tap()
         openDetail(.servers)
@@ -1364,9 +1306,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         case Self.musicID:
             item.view = nowPlaying.button
             item.visibilityPriority = Self.priority(-700)
-        case Self.gitID:
-            item.view = git.button
-            item.visibilityPriority = Self.priority(-1100)
         case Self.clipboardID:
             item.view = clipboard.button
             item.visibilityPriority = Self.priority(-1700)
@@ -1376,12 +1315,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         case Self.appID:
             item.view = appRow
             item.visibilityPriority = .low
-        case Self.ciID:
-            item.view = ciButton
-            item.visibilityPriority = Self.priority(-1200)
-        case Self.dockerID:
-            item.view = dockerButton
-            item.visibilityPriority = Self.priority(-1400)
         case Self.serversID:
             item.view = serversButton
             item.visibilityPriority = Self.priority(-1600)
@@ -1441,7 +1374,6 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         levels.close = { [weak self] in
             if self?.detailKind == .widget { self?.show() }
         }
-        git.onChange = { [weak self] in self?.updateLayout() }
         nowPlaying.onChange = { [weak self] in
             self?.updateLayout()
             // Headphones on and off with the music.
@@ -1483,17 +1415,10 @@ final class BarController: NSObject, NSTouchBarDelegate, NSCandidateListTouchBar
         suggestionsItem.allowsTextInputContextCandidates = false
 
 
-        for (button, symbol, action) in [
-            (ciButton, "arrow.triangle.pull", #selector(ciTapped)),
-            (dockerButton, "shippingbox.fill", #selector(dockerTapped)),
-            (serversButton, "network", #selector(serversTapped)),
-        ] {
-            button.target = self
-            button.action = action
-            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            button.imagePosition = .imageLeading
-        }
-        dockerButton.toolTip = "Docker containers"
+        serversButton.target = self
+        serversButton.action = #selector(serversTapped)
+        serversButton.image = NSImage(systemSymbolName: "network", accessibilityDescription: nil)
+        serversButton.imagePosition = .imageLeading
         serversButton.toolTip = "Local servers"
 
         for label in [cpu, battery, clock] {

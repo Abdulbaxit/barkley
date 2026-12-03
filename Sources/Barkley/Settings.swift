@@ -13,8 +13,6 @@ enum Settings {
             "showCPU": true,
             "showBattery": true,
             "showClock": true,
-            "showCI": true,
-            "showDocker": true,
             "showServers": true,
             "appButtonsInline": false,
             "robotShape": Mascot.Shape.wider.rawValue,
@@ -28,7 +26,6 @@ enum Settings {
             "claudeOutfits": true,
             "occasionLooks": "",
             "birthday": "",
-            "showGit": true,
             "showNowPlaying": true,
             "showClipboard": true,
             "showEmoji": true,
@@ -93,7 +90,6 @@ enum Settings {
     }
     /// Yours, as "MM-dd", for a party hat; empty when not given.
     static var birthday: String? { defaults.string(forKey: "birthday").flatMap { $0.isEmpty ? nil : $0 } }
-    static var showGit: Bool { defaults.bool(forKey: "showGit") }
     static var showNowPlaying: Bool { defaults.bool(forKey: "showNowPlaying") }
     static var showClipboard: Bool { defaults.bool(forKey: "showClipboard") }
     static var showEmoji: Bool { defaults.bool(forKey: "showEmoji") }
@@ -110,16 +106,7 @@ enum Settings {
     static var soundVolume: Float { Float(defaults.double(forKey: "soundVolume")) }
     static var suggestions: Bool { defaults.bool(forKey: "suggestions") }
 
-    static var showCI: Bool { defaults.bool(forKey: "showCI") }
-    static var showDocker: Bool { defaults.bool(forKey: "showDocker") }
     static var showServers: Bool { defaults.bool(forKey: "showServers") }
-
-
-    /// The last folder Claude Code worked in, so CI status survives the session ending.
-    static var lastProjectDirectory: String? {
-        get { defaults.string(forKey: "lastProjectDirectory") }
-        set { defaults.set(newValue, forKey: "lastProjectDirectory") }
-    }
 
     static var haptics: Bool {
         get { defaults.bool(forKey: "haptics") }

@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let pet = Pet()
     private let docker = DockerMonitor()
     private let servers = ServersMonitor()
-    private let ci = CIMonitor()
     private let typing = TypingWatcher()
     private var suggestions: [Suggestions.Suggestion] = []
     private var typingEnds: DispatchWorkItem?
@@ -135,30 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             self.bar.showServers(self.servers.servers)
         }
-        ci.onChange = { [weak self] in
-            guard let self else { return }
-            self.bar.showPullRequest(self.ci.pullRequest)
-        }
-        ci.onFinished = { [weak self] outcome in
-            if outcome == .passing {
-                Haptics.shared.done()
-                self?.pet.react(.celebrate)
-            } else {
-                Haptics.shared.alert()
-                self?.pet.react(.sad)
-            }
-        }
-        ci.directory = Settings.lastProjectDirectory
     }
 
     private func applyWidgetSettings() {
         // While nobody can see the bar, the widgets that run commands every few seconds rest.
-        if Settings.showGit, !isQuiet { bar.git.start() } else { bar.git.stop() }
         if Settings.showNowPlaying, !isQuiet { bar.nowPlaying.start() } else { bar.nowPlaying.stop() }
         if Settings.showClipboard { bar.clipboard.start() } else { bar.clipboard.stop() }
         updateDocker()
         if Settings.showServers, !isQuiet { servers.start() } else { servers.stop() }
-        if Settings.showCI && ci.isInstalled { ci.start() } else { ci.stop() }
     }
 
     // MARK: Settings
@@ -187,11 +170,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             cpu: Settings.showCPU,
             battery: Settings.showBattery,
             clock: Settings.showClock,
-            docker: Settings.showDocker,
             servers: Settings.showServers,
-            ci: Settings.showCI,
             appButtonsInline: Settings.appButtonsInline,
-            git: Settings.showGit,
             music: Settings.showNowPlaying,
             clipboard: Settings.showClipboard,
             emoji: Settings.showEmoji,
@@ -330,11 +310,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateDocker()
     }
 
-    /// Docker is checked for its widget, and while Docker Desktop is in front so its menu can
-    /// list your containers.
+    /// Docker is checked only while Docker Desktop is in front, so its menu can list your
+    /// containers.
     private func updateDocker() {
         let dockerInFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.docker.docker"
-        if docker.isInstalled, !isQuiet, Settings.showDocker || dockerInFront {
+        if docker.isInstalled, !isQuiet, dockerInFront {
             docker.start()
         } else {
             docker.stop()
@@ -375,11 +355,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             turnTimer?.invalidate()
             turnTimer = nil
         }
-        if let directory = session?.directory, directory != ci.directory {
-            ci.directory = directory
-            Settings.lastProjectDirectory = directory
-        }
-        bar.git.directory = session?.directory ?? Settings.lastProjectDirectory
         statusItem?.button?.image = Mascot.image(session?.phase == .needsYou ? .alert : .calm, height: 16)
     }
 

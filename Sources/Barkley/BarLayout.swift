@@ -4,7 +4,7 @@ import Foundation
 /// the gap sit on the left; the gap pushes the rest to the right.
 enum BarItem: String, CaseIterable, Identifiable {
     case escape, barkley, app, gap
-    case music, git, checks, docker, servers, clipboard, emoji
+    case music, servers, clipboard, emoji
     case cpu, battery, clock, controls
 
     var id: String { rawValue }
@@ -16,9 +16,6 @@ enum BarItem: String, CaseIterable, Identifiable {
         case .app: return "The app you're using"
         case .gap: return "Gap: items below sit on the right"
         case .music: return "Now playing in Music and Spotify"
-        case .git: return "Git branch and changed files"
-        case .checks: return "Pull request checks (uses gh)"
-        case .docker: return "Docker containers"
         case .servers: return "Local servers"
         case .clipboard: return "Clipboard history"
         case .emoji: return "Emoji"
@@ -36,9 +33,6 @@ enum BarItem: String, CaseIterable, Identifiable {
         case .app: return "app"
         case .gap: return "arrow.left.and.right"
         case .music: return "music.note"
-        case .git: return "arrow.triangle.branch"
-        case .checks: return "checkmark.circle"
-        case .docker: return "shippingbox"
         case .servers: return "network"
         case .clipboard: return "doc.on.clipboard"
         case .emoji: return "face.smiling"
@@ -56,9 +50,6 @@ enum BarItem: String, CaseIterable, Identifiable {
         case .barkley, .gap: return nil
         case .app: return "showApp"
         case .music: return "showNowPlaying"
-        case .git: return "showGit"
-        case .checks: return "showCI"
-        case .docker: return "showDocker"
         case .servers: return "showServers"
         case .clipboard: return "showClipboard"
         case .emoji: return "showEmoji"

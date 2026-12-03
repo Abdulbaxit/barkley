@@ -75,10 +75,7 @@ He only reads how long it's been since your last key or click, never what you ty
 
 They appear when there's something to show, and the least useful step aside when the bar is full.
 
-- **Git:** the branch and how many files have changed in the folder Claude Code is working in. Tap to copy the branch name.
-- **Pull request checks** for that branch, through the `gh` command: ✓, ✗ or running, with a tap when they finish. Tap to open the PR.
 - **Now playing** in Music or Spotify, with the artwork. Tap for previous, play/pause, next and a slider to skip through the song.
-- **Docker containers:** how many are running; tap for the list and start or stop one. Barkley never removes containers or images.
 - **Local servers** you're running (Node, Python, Postgres…): tap for the list; web servers open in the browser, databases copy their address.
 - **Clipboard history:** the last dozen things you copied; tap one to paste it.
 - **Emoji:** a scrolling row, with the ones you use most first. Tap to type.
@@ -95,7 +92,7 @@ They appear when there's something to show, and the least useful step aside when
   | …on YouTube Music (site or app) | Previous, play/pause, next, and the song that's playing |
   | Slack | Jump to, all unreads, threads, direct messages, activity, huddle, mark all read |
   | Notes | New note, title, heading, body, checklist, tick an item, table, search |
-  | Docker Desktop | Your containers, to start and stop |
+  | Docker Desktop | Your containers, to start and stop (Barkley never removes containers or images) |
   | Cursor | Chat, edit with AI, go to file, commands, terminal |
   | VS Code | Go to file, commands, search, terminal |
   | Terminal, iTerm, Warp | New tab, clear, Ctrl-C |
@@ -131,7 +128,7 @@ macOS asks for each of these the first time it's needed:
 
 ## Privacy
 
-Everything stays on your Mac. Clipboard history is kept in memory only, and anything a password manager marks as secret is skipped. The only network requests Barkley makes are for Spotify's album artwork while Spotify plays; the pull request widget runs `gh`, which talks to GitHub with your own login.
+Everything stays on your Mac. Clipboard history is kept in memory only, and anything a password manager marks as secret is skipped. The only network requests Barkley makes are for Spotify's album artwork while Spotify plays.
 
 ## Private APIs
 

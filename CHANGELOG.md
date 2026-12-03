@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+**Simpler**
+- Removed the git branch, pull request checks and Docker widgets from the bar. Docker Desktop's own menu still lists your containers to start and stop, and Barkley no longer runs `git` or `gh` in the background.
+
 ## 0.5.1
 
 **Simpler**
